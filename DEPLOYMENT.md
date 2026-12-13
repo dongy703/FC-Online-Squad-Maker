@@ -1,5 +1,7 @@
 # 공개 데모 배포 검토
 
+**2026년 12월 14일 현재 배포는 보류 중입니다.** 개인용 설치와 공개 가상 데모는 분리합니다. 아래 내용은 이후 배포를 결정할 때 다시 확인할 참고 자료입니다.
+
 2026년 12월 13일 기준. 정적 HTML, CSS, JavaScript만 제공하는 이 프로젝트에는 **Cloudflare Workers Static Assets**를 추천합니다. [Cloudflare의 정적 HTML 안내](https://developers.cloudflare.com/pages/framework-guides/deploy-anything/)도 신규 사이트에는 이 경로를 권장합니다. 이 문서는 배포 방법을 비교하며 배포를 실행하지 않습니다.
 
 | 후보 | 적합한 경우 | 무료 범위와 확인할 점 |
