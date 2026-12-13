@@ -33,11 +33,19 @@ const TeamColors = (() => {
   const gradeBonus = [-3,0,1,2,4,6,8,11,15,17,19,21,24,27];
   const thresholds = [[10003,3],[10002,5],[10001,8],[10004,11]];
 
-  function overall(stats,position) {
+  function weighted(stats,position) {
     const factors = weights[aliases[position] || position];
     let total = 0;
     for (const key in factors) total += stats[labels[key]]*factors[key];
-    return Math.floor(total/100);
+    return total;
+  }
+
+  function overall(stats,position) {
+    return Math.floor(weighted(stats,position)/100);
+  }
+
+  function effectScore(effects,factors) {
+    return effects.reduce((v,b)=>v+b.value*(b.type==='ovr'?100:(factors[b.type]||0)),0);
   }
 
   function groups(card,grade) {
@@ -86,7 +94,7 @@ const TeamColors = (() => {
         const lv=level(def,n);
         if (!lv) continue;
         const effects=def.boosts[lv];
-        const score=effects.reduce((v,b)=>v+b.value*(b.type==='ovr'?100:(factors[b.type]||0)),0);
+        const score=effectScore(effects,factors);
         const rank=score+(def.category==='feature' && id===preferred ? 10000 : 0);
         const prev=chosen[def.category];
         const platinumTie=id===10004 && prev?.id===10001 && counts.get('firstGold')<11;
@@ -121,6 +129,31 @@ const TeamColors = (() => {
       if (entry.position!=='GK') {total+=value.ovr;players++;}
     }
     return {counts,ratings,average:players?Math.floor(total/players):0};
+  }
+
+  // Project guaranteed colors during search. Recompute all three color groups
+  // for each finalist, including changes to players already on the pitch.
+  function scoring(defs,slots,grade,adapt,affiliation,feature) {
+    const field=slots.filter(s=>s.id!=='GK').length;
+    // One point of displayed average outweighs the entire XI's tie-break sum.
+    const rank=(sum,gk)=>(field?Math.floor((sum-gk)/field):0)*10000+sum;
+    const effects=affiliation?.boosts[level(affiliation,slots.length)] || [];
+    const points=new Map(slots.map(({id})=>{
+      const factors=weights[aliases[id] || id];
+      return [id,[effectScore(effects,factors),effectScore(feature?.boosts[1] || [],factors)]];
+    }));
+    function rating(card,id) {
+      const [main,extra]=points.get(id);
+      const bonus=main+(extra && card.colorIds.includes(feature.id)?extra:0);
+      const base=bonus?Math.floor((weighted(card.stats,id)+bonus)/100):card.fit[id];
+      return base+gradeBonus[grade(card)]+adapt-1;
+    }
+    function evaluate(picks) {
+      const entries=slots.map(({id})=>({position:id,card:picks[id],grade:grade(picks[id])}));
+      const {ratings}=squad(defs,entries,adapt,feature?.id);
+      return rank(Object.values(ratings).reduce((sum,r)=>sum+r.ovr,0),ratings.GK?.ovr || 0);
+    }
+    return {rating,rank,evaluate};
   }
 
   function summary(stats,keeper) {
@@ -164,6 +197,6 @@ const TeamColors = (() => {
     });
   }
 
-  return {labels,aliases,gradeBonus,overall,level,count,evaluate,squad,summary,lineOf,lineAverages};
+  return {labels,aliases,gradeBonus,overall,level,count,evaluate,squad,scoring,summary,lineOf,lineAverages};
 })();
 if (typeof module!=='undefined') module.exports=TeamColors;

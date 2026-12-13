@@ -5,6 +5,7 @@ const {cards} = data;
 const byId = new Map(cards.map(c=>[c.spid,c]));
 const roles = ['톱','윙','볼란치','공미','풀백','센터백','골키퍼'];
 const {aliases}=TeamColors;
+const {salaryCap}=Squad;
 const ADAPTATION=5;
 const views={normal:'기본',plain:'배경 숨기기',foot:'주발'};
 const formations = {
@@ -566,10 +567,10 @@ function summary() {
     team.querySelector('strong').append(value);
   }
   team.lastChild.textContent=(state.team?state.team+' · ':'')+'선발 '+starters.length+'/11';
-  const pay=metric('급여', '',wages>315?'+ '+(wages-315)+' 초과':Math.round(wages/315*100)+'%','payMetric','salary');
-  pay.querySelector('strong').append(node('b',wages>315?'danger':'',wages),'/315');
+  const pay=metric('급여', '',wages>salaryCap?'+ '+(wages-salaryCap)+' 초과':Math.round(wages/salaryCap*100)+'%','payMetric','salary');
+  pay.querySelector('strong').append(node('b',wages>salaryCap?'danger':'',wages),'/'+salaryCap);
   const bar=node('progress');
-  bar.max=315;bar.value=wages;pay.lastChild.prepend(bar);
+  bar.max=salaryCap;bar.value=wages;pay.lastChild.prepend(bar);
   const average=metric('OVR(평균)',mean,'최고 '+Math.max(0,...ratings)+' ▲　최저 '+(ratings.length?Math.min(...ratings):0)+' ▼','','ovr');
   const value=metric('스쿼드 가치(BP)',fmt(all),'','valueMetric','price');
   value.lastChild.append(node('span','','선발 '+fmt(sum(starters.map(s=>s.id)))+' BP'));
@@ -812,13 +813,19 @@ function squadState() {
   return {slots,picks,team:state.team,rules:activeRules,cards:cards.filter(c=>!unavailable.has(c.pid))};
 }
 function autoFill() {
-  const next=Squad.complete({...squadState(),salaryCap:315,feature:definitions[state.feature]});
-  if (!next) return notify('현재 배치로 해당 팀컬러와 역할 조건을 충족할 수 없습니다.');
+  if (lineCost()>salaryCap) return notify('직접 배치한 선수의 급여가 '+salaryCap+'을 초과했습니다.');
+  if (player('GK') && player('GK').pos!=='GK') return notify('GK 자리를 비우거나 골키퍼를 배치해 주세요.');
+  if (invalidSlots().size) return notify('직접 배치한 선수 중 팀컬러 또는 역할 조건에 맞지 않는 선수가 있습니다.');
   if (onField().length===11) return notify('이미 선발 11명이 배치되어 있습니다.');
+  const feature=definitions[state.feature];
+  const main=affiliations.find(d=>d.name===state.team);
+  const scoring=TeamColors.scoring(definitions,slots,grade,ADAPTATION,main,feature);
+  const next=Squad.complete({...squadState(),salaryCap,feature,...scoring});
+  if (!next) return notify('현재 배치와 보유 데이터로 급여 '+salaryCap+' 이내에서 팀컬러와 역할 조건을 모두 충족할 수 없습니다.');
   change('빈자리 자동완성',()=>{
     for (const [id,c] of Object.entries(next)) state.picks[id]=c.spid;
   });
-  notify(lineCost()>315?'선발을 완성했습니다. 급여 한도를 '+(lineCost()-315)+' 초과했습니다.':'선발 11명을 완성했습니다.');
+  notify('선발 완성 · 평균 OVR '+teamResult.average+' · 급여 '+lineCost()+'/'+salaryCap);
 }
 
 function activeColors() {

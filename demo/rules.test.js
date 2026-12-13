@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {candidates,complete,forFormation} = require('./rules');
+const {candidates,complete,forFormation,salaryCap} = require('./rules');
 
 function card(pid,weak,trait,team='한강') {
   return {pid, weak, gold:[trait], teams:[team], pos:'LW', fit:{LM:90, RM:88, ST:85}};
@@ -92,11 +92,12 @@ test('포메이션을 왕복해도 저장된 양발 조건과 금특은 유지�
   assert.deepEqual(state.rules.윙.traits,['트릭스터','스피드스터']);
 });
 
-test('일곱 역할은 등록 포지션과 무관하게 역할별 금특 OR와 양발을 함께 적용한다',()=>{
+test('일곱 역할은 역할별 금특 OR와 양발을 함께 적용한다',()=>{
   const slots=['톱','윙','볼란치','공미','풀백','센터백','골키퍼'].map((role,i)=>({role,id:['ST','LM','LDM','CAM','LB','LCB','GK'][i]}));
   const traits=['라인 브레이커','스피드스터','커맨더','타이탄','체이서','블로커','GK 빠른 반응'];
   const rules=Object.fromEntries(slots.map(({role},i)=>[role,{min:1,traits:[traits[i],'트릭스터']}]));
   const cards=traits.map((name,i)=>card(i+1,5,name));
+  cards.at(-1).pos='GK';
   const state={slots,rules,team:'한강',picks:{},cards:[...cards,a,other]};
   const result=complete(state);
   slots.forEach(({id},i)=>{
@@ -117,4 +118,76 @@ test('선택한 특성 팀컬러의 최소 인원을 급여 조정 후에도 유
   assert.ok(picks[0].salary+picks[1].salary<=50);
   state.feature.minimums[1]=3;
   assert.equal(complete(state),null);
+});
+
+test('급여 상한은 직접 넣은 선수까지 포함하고 실패해도 배치를 건드리지 않는다',()=>{
+  const manual={...a,salary:30};
+  const state=make(1,{LM:manual});
+  state.cards=[{...b,salary:28},{...c,salary:20}];
+  state.salaryCap=57;
+  assert.equal(complete(state),null);
+  assert.deepEqual(state.picks,{LM:manual});
+  state.salaryCap=58;
+  const result=complete(state);
+  assert.equal(result.LM,manual);
+  assert.equal(result.RM.pid,b.pid);
+  assert.equal(complete({...state,picks:result,salaryCap:57}),null);
+});
+
+test('남은 급여가 바뀌면 같은 선수의 더 좋은 클래스도 다시 비교한다',()=>{
+  const state=make(0);
+  const slots=Array.from({length:10},(_,i)=>({id:'P'+i,role:'윙'}));
+  state.slots=[...slots,{id:'RM',role:'윙'}];
+  state.picks=Object.fromEntries(slots.map(({id},i)=>[id,{...a,pid:100+i,salary:29}]));
+  state.cards=[25,30,35].map((salary,i)=>({...b,spid:i+1,salary,fit:{RM:110+i}}));
+  assert.equal(complete(state).RM.salary,Math.max(...[25,30,35].filter(n=>n+290<=salaryCap)));
+  for (const cap of [315,320,325]) {
+    const result=complete({...state,salaryCap:cap});
+    assert.equal(result.RM.salary,cap-290);
+  }
+});
+
+test('양발 한 명을 첫 자리에 고정하지 않고 급여와 두 자리의 OVR 합을 최적화한다',()=>{
+  const state=make(1);
+  state.salaryCap=50;
+  state.cards=[
+    {...a,salary:26,fit:{LM:110,RM:70}},
+    {...b,salary:24,fit:{LM:60,RM:109}},
+    {...b,pid:3,salary:25,fit:{LM:104,RM:106}},
+    {...b,pid:4,salary:25,fit:{LM:103,RM:102}}
+  ];
+  const result=complete(state);
+  assert.equal(result.LM.pid,a.pid);
+  assert.equal(result.RM.pid,b.pid);
+});
+
+test('자동완성은 GK에만 골키퍼 등록을 요구하고 수동 검색에는 적용하지 않는다',()=>{
+  const state=make(0);
+  state.slots=[{id:'GK',role:'윙'}];
+  const field={...a,salary:5,fit:{GK:40}};
+  const keeper={...b,pos:'GK',salary:24,fit:{GK:115}};
+  state.cards=[field,keeper];
+  state.salaryCap=20;
+  assert.deepEqual(candidates(state,'GK'),[field,keeper]);
+  assert.equal(complete(state),null);
+  state.salaryCap=24;
+  assert.equal(complete(state).GK,keeper);
+  state.picks.GK=field;
+  assert.equal(complete(state),null);
+  assert.equal(state.picks.GK,field);
+});
+
+test('상위 조합이 모두 톱과 중복돼도 최소 급여 배치를 복구한다',()=>{
+  const slots=['A','B','C','D','E','F'].map(id=>({id,role:id==='F'?'톱':'윙'}));
+  const state={slots,picks:{},team:'한강',salaryCap:60,
+    rules:{윙:{min:0,traits:['트릭스터']},톱:{min:0,traits:['라인 브레이커']}}};
+  state.cards=Array.from({length:15},(_,i)=>({
+    ...card(i+1,4,'트릭스터'),spid:i+1,salary:8+i%4,
+    fit:Object.fromEntries(slots.map(({id})=>[id,i===0?180:100-i]))
+  }));
+  for (let i=0;i<20;i++) state.cards.push({...card(1,4,'라인 브레이커'),spid:100+i,salary:10,fit:{F:100}});
+  const result=complete(state);
+  assert.equal(result.F.pid,1);
+  assert.equal(new Set(Object.values(result).map(c=>c.pid)).size,6);
+  assert.ok(Object.values(result).reduce((sum,c)=>sum+c.salary,0)<=60);
 });

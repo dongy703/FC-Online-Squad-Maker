@@ -41,6 +41,28 @@ test('라인별 요약은 실제 배치 위치와 보너스 적용 후 능력치
   assert.deepEqual(TC.lineAverages([],{}).map(g=>g.ovr),[0,0,0,0]);
 });
 
+test('자동완성은 표시되는 필드 평균을 우선하고 동률일 때 GK 포함 합계를 비교한다',()=>{
+  const slots=positions.map(id=>({id}));
+  const {rank}=TC.scoring(defs,slots,()=>1,5);
+  assert.ok(rank(1360,60)>rank(1429,130));
+  assert.ok(rank(1430,130)>rank(1429,120));
+});
+
+test('같은 급여라도 기존 선수까지 강화 팀컬러가 발동하는 조합을 선택한다',()=>{
+  const {complete}=require('./rules');
+  const slots=positions.slice(0,5).map(id=>({id,role:'공통'}));
+  const card=(pid,grade,base=100)=>({pid,spid:pid,grade,salary:25,weak:4,colorIds:[],
+    stats:Object.fromEntries(Object.keys(stats).map(k=>[k,base])),
+    fit:Object.fromEntries(positions.map(pos=>[pos,base]))});
+  const picks=Object.fromEntries(slots.slice(0,4).map(({id},i)=>[id,card(i+1,5)]));
+  const cards=[card(5,1,108),card(6,5,101)];
+  const scoring=TC.scoring(defs,slots,c=>c.grade,5);
+  assert.ok(scoring.rating(cards[0],'LDM')>scoring.rating(cards[1],'LDM'));
+  const result=complete({slots,picks,cards,rules:{공통:{min:0,traits:[]}},salaryCap:125,...scoring});
+  assert.equal(result.LDM,cards[1]);
+  assert.equal(result.ST,picks.ST);
+});
+
 test('소속 단계는 선발의 해당 선수만 센다',()=>{
   for (const [n,lv] of [[2,0],[3,1],[5,1],[6,2],[7,2],[8,3],[10,3],[11,4]]) {
     const group=make(n,1,[1]);
