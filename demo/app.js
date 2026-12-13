@@ -504,12 +504,104 @@ function invalidSlots() {
   }
   return bad;
 }
+
+const market=Market.client(media.market,pricesChanged);
+const marketRows=()=>allIds().filter(player).map(id=>[player(id).spid,grade(player(id))]);
+const marketTotal=rows=>rows.reduce((sum,[id,g])=>sum+cost(byId.get(id),g),0n);
+let marketTimer,marketKey,openQuote;
+function quoteFor(rows) {
+  if (!rows.length || !rows.some(([,g])=>g)) return {};
+  return data.sample?Market.example(rows,byId):market.read(rows);
+}
+function applyPrices(record) {
+  for (const [id,prices] of Object.entries(record.prices || {})) {
+    const c=byId.get(+id);
+    if (!c || Date.parse(c.summary_at)>record.stamp*1000) continue;
+    c.prices=Object.fromEntries(prices.slice(1).map((price,i)=>[i+1,price]));
+    c.summary_at=new Date(record.stamp*1000).toISOString();
+  }
+}
+function pricesChanged(rows,record) {
+  if (record.prices) applyPrices(record);
+  const current=marketRows();
+  if (record.prices && Market.key(rows)===Market.key(current) && !record.pending) {
+    write('lastQuote',{rows,days:record.days,prices:record.prices,stamp:record.stamp});
+  }
+  const metric=document.querySelector('.valueMetric');
+  if (metric) paintValue(metric,current);
+  for (const el of document.querySelectorAll('.slot[data-id]')) {
+    const id=el.dataset.id,c=player(id);
+    if (c && (isSub(id) || state.view!=='foot')) el.querySelector('.price').textContent=fmt(cost(c))+' BP';
+  }
+  if (floating?.popup.classList.contains('valuePanel')) {
+    const panel=floating.popup;
+    const offset=panel.scrollTop;
+    paintBreakdown(panel,'price');
+    panel.scrollTop=offset;
+  }
+  if (openQuote?.body.isConnected && $('detail').open) openQuote.paint();
+  if (record.prices && $('search').open && !$('detail').open) results(true);
+}
+function schedulePrices() {
+  if (data.sample) return;
+  const rows=marketRows(),id=Market.key(rows);
+  if (marketKey===id) return;
+  marketKey=id;
+  clearTimeout(marketTimer);
+  if (id) marketTimer=setTimeout(()=>market.load(rows),800);
+}
+function quoteStatus(rows,record) {
+  const box=node('div','quoteStatus');
+  if (!rows.some(([,g])=>g)) {
+    box.textContent='0강은 시세가 없습니다.';
+    return box;
+  }
+  const time=record.stamp?new Date(record.stamp*1000).toLocaleString('ko-KR',{
+    month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Seoul'}):'';
+  let status=record.pending || (time?'조회 '+time:'조회 대기');
+  if (data.sample) status='가상 데이터';
+  else if (record.error) status=time?'저장된 시세 · '+time+' · 갱신 실패':'갱신 실패 · '+(media.marketHelp || '잠시 후 다시 시도');
+  else if (record.stale) status='저장된 시세 · '+time;
+  else if (record.partial) status='일부 기록 없음 · '+time;
+  box.append(node('span','',status));
+  if (!data.sample) {
+    const refresh=btn('시세 갱신',()=>market.load(rows,true),'priceRefresh');
+    refresh.disabled=!!record.pending;
+    box.append(refresh);
+  }
+  return box;
+}
+function paintValue(el,rows) {
+  const total=marketTotal(rows);
+  const starting=marketTotal(onField().map(s=>[player(s.id).spid,grade(player(s.id))]));
+  const record=quoteFor(rows);
+  const text=node('em','','(선발 '+fmt(starting)+')');
+  el.querySelector('strong').replaceChildren(node('b','',fmt(total)),text);
+  el.querySelector('small').replaceChildren(Market.changes(Market.compare(total,record.days)));
+  el.title='전체 '+total.toLocaleString('ko-KR')+' BP · 선발 '+starting.toLocaleString('ko-KR')+
+    ' BP · 후보 '+(total-starting).toLocaleString('ko-KR')+' BP';
+  el.classList.toggle('loading',!!record.pending);
+}
 function metricBreakdown(trigger,kind) {
   const panel=node('section','metricPanel');
+  paintBreakdown(panel,kind);
+  choices(trigger,panel,'metric');
+  if (panel.isConnected) panel.focus({preventScroll:true});
+}
+function paintBreakdown(panel,kind) {
   const title={salary:'급여',ovr:'OVR',price:'스쿼드 가치'}[kind];
   panel.setAttribute('aria-label',title+' 상세');
   panel.tabIndex=0;
-  panel.append(node('h2','',title));
+  const heading=node('h2','',title);
+  panel.replaceChildren(heading);
+  if (kind==='price') {
+    panel.classList.add('valuePanel');
+    const rows=marketRows(),record=quoteFor(rows);
+    heading.append(node('small','','(최근 7일)'));
+    if (rows.length) {
+      panel.append(Market.chart(Market.compare(marketTotal(rows),record.days)),quoteStatus(rows,record));
+    }
+  }
   if (kind==='ovr') {
     const labels={fw:'Attack',mf:'Midfield',df:'Defense',gk:'Goalkeeper'};
     for (const group of TeamColors.lineAverages(starters,teamResult.ratings)) {
@@ -552,16 +644,12 @@ function metricBreakdown(trigger,kind) {
     }
     panel.append(totals,list);
   }
-  choices(trigger,panel,'metric');
-  if (panel.isConnected) panel.focus({preventScroll:true});
 }
 function summary() {
   const starters=onField();
   const wages=lineCost();
   const ratings=starters.filter(s=>s.id!=='GK').map(s=>teamResult.ratings[s.id].ovr);
   const mean=teamResult.average;
-  const sum=ids=>ids.reduce((n,id)=>n+(player(id)?cost(player(id)):0n),0n);
-  const all=sum(allIds());
   function metric(label,value,note,cls='',kind) {
     const el=node('div','metric '+cls);
     const heading=node('span','',label);
@@ -591,10 +679,8 @@ function summary() {
   const bar=node('progress');
   bar.max=salaryCap;bar.value=wages;pay.lastChild.prepend(bar);
   const average=metric('OVR(평균)',mean,'최고 '+Math.max(0,...ratings)+' ▲　최저 '+(ratings.length?Math.min(...ratings):0)+' ▼','','ovr');
-  const value=metric('스쿼드 가치(BP)',fmt(all),'','valueMetric','price');
-  value.lastChild.append(node('span','','선발 '+fmt(sum(starters.map(s=>s.id)))+' BP'));
-  if (bench.some(player)) value.lastChild.append(node('span','','후보 '+fmt(sum(bench))+' BP'));
-  value.title=all.toLocaleString('ko-KR')+' BP';
+  const value=metric('스쿼드 가치(BP)','','','valueMetric','price');
+  paintValue(value,marketRows());
   $('summary').replaceChildren(team,pay,average,value);
 }
 function switchShape(shape) {
@@ -1203,11 +1289,12 @@ function profile(c,id,g,value) {
   box.append(top,ranks,parts,clubs,traits,controls);
   return box;
 }
-function playerTabs(c,value,selected) {
+function playerTabs(c,value,selected,g) {
   const section=node('section','playerTabs');
   const nav=node('div','tabTitles');
   const body=node('div','tabContents');
   function show(index) {
+    openQuote=null;
     body.replaceChildren();
     [...nav.children].forEach((el,i)=>pressed(el,index===i));
     if (index===0) {
@@ -1229,13 +1316,28 @@ function playerTabs(c,value,selected) {
       }
       body.append(sectionTitle('보유 팀컬러'),node('p','muted',c.teams.join(' · ')));
     } else {
-      const when=new Date(c.summary_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
-      body.append(node('p','muted',when+' 조회'));
-      for (const [grade,price] of Object.entries(c.prices)) {
-        const row=node('div','quote',grade+'강');
-        row.append(node('b','',price && price!=='0'?BigInt(price).toLocaleString('ko-KR')+' BP':'시세 없음'));
-        body.append(row);
+      const rows=[[c.spid,g]];
+      function paint() {
+        const record=quoteFor(rows);
+        const info=Market.compare(cost(c,g),record.days);
+        const list=node('div','gradeQuotes');
+        for (const [level,price] of Object.entries(c.prices)) {
+          const row=node('div','quote'+(+level===g?' chosenQuote':''),level+'강');
+          row.append(node('b','',price && price!=='0'?BigInt(price).toLocaleString('ko-KR')+' BP':'시세 없음'));
+          list.append(row);
+        }
+        const heading=node('div','quoteHeading',g+'강');
+        heading.append(node('b','',g?cost(c,g).toLocaleString('ko-KR')+' BP':'시세 없음'));
+        body.replaceChildren(heading);
+        if (g) body.append(Market.changes(info),Market.chart(info),quoteStatus(rows,record));
+        if (!record.stamp && !data.sample) {
+          body.append(node('p','muted',new Date(c.summary_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 조회'));
+        }
+        body.append(list);
       }
+      openQuote={body,paint,rows};
+      if (g && !data.sample) market.load(rows);
+      paint();
     }
   }
   ['클럽 경력','팀컬러','시세'].forEach((label,i)=>nav.append(btn(label,()=>show(i))));
@@ -1251,7 +1353,7 @@ function details(c,id,g) {
   info.append(heading,statGrid(TeamColors.summary(value.stats,c.pos==='GK'),'highlights'),
     statGrid(value.stats,'statGrid'));
   const current=$('detail').open?[...document.querySelectorAll('.tabTitles button')].findIndex(el=>el.getAttribute('aria-pressed')==='true'):0;
-  $('attributes').replaceChildren(info,playerTabs(c,value,Math.max(0,current)));
+  $('attributes').replaceChildren(info,playerTabs(c,value,Math.max(0,current),g));
   if (!$('detail').open) {
     $('detail').showModal();
     $('detail').scrollTop=0;
@@ -1271,6 +1373,7 @@ function render() {
   pressed($('toggleGold'),state.goldView);
   $('toggleGold').querySelector('span').textContent=state.goldView?'ON':'OFF';
   summary();drawPitch();sidePanel();
+  schedulePrices();
   if ($('search').open) searchOptions();
   if (cards.length) write('current',state);
 }
@@ -1312,10 +1415,28 @@ for (const el of document.querySelectorAll('dialog')) {
   });
 }
 $('search').onclose=()=>{picker='';sidePanel();};
+$('detail').onclose=()=>{
+  openQuote=null;
+  if ($('search').open) results(true);
+};
 document.addEventListener('keydown',e=>{
   if (document.querySelector('dialog[open]')) return;
   if ((e.ctrlKey || e.metaKey) && e.key==='z' && !e.target.matches('input')) {e.preventDefault();rewind();}
 });
 $('source').textContent=(data.sample?'가상 데이터 · ':'로컬 DB ')+cards.length.toLocaleString('ko-KR')+'장';
+if (!data.sample) {
+  const last=read('lastQuote',null);
+  if (last?.rows && last.prices) {
+    market.remember(last.rows,last);
+    applyPrices(last);
+  }
+  const checkPrices=()=>{
+    if (document.hidden) return;
+    market.load(marketRows());
+    if ($('detail').open && openQuote) market.load(openQuote.rows);
+  };
+  setInterval(checkPrices,60000);
+  document.addEventListener('visibilitychange',checkPrices);
+}
 render();
 if (!cards.length) $('side').textContent='선수 데이터가 없습니다.';

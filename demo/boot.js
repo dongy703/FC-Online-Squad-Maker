@@ -20,6 +20,7 @@
       css.rel='stylesheet';
       css.href='media.local.css';
       document.head.append(css);
+      await load('bridge.local.js').catch(()=>{});
     } catch {
       await load('sample.js');
     }

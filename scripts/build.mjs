@@ -2,7 +2,7 @@
 import {mkdir,readFile,readdir,writeFile,copyFile,lstat} from 'node:fs/promises';
 const source=new URL('../demo/',import.meta.url);
 const out=new URL('../dist/',import.meta.url);
-const files=['index.html','app.js','style.css','team-colors.js','rules.js','search-filter.js','search.js','search.css','sample.js'];
+const files=['index.html','app.js','style.css','team-colors.js','rules.js','search-filter.js','search.js','search.css','sample.js','market.js','market.css'];
 await mkdir(out,{recursive:true});
 if ((await lstat(out)).isSymbolicLink()) throw Error('dist must be a local directory');
 for (const entry of await readdir(out,{withFileTypes:true})) {
