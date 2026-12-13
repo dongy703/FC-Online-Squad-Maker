@@ -63,15 +63,38 @@ const TeamColors = (() => {
 
   function count(entries) {
     const counts = new Map();
-    for (const {card,grade} of entries) {
+    const firstSeen=new Map();
+    counts.set('firstSeen',firstSeen);
+    for (const [index,{card,grade}] of entries.entries()) {
       for (const id of groups(card,grade)) {
         const k=key(id,card);
-        if (k!==null) counts.set(k,(counts.get(k)||0)+1);
+        if (k===null) continue;
+        if (!counts.has(k)) firstSeen.set(k,index);
+        counts.set(k,(counts.get(k)||0)+1);
       }
       // Equal +4 gold/platinum effects can carry different display names.
       if (grade>=8 && !counts.has('firstGold')) counts.set('firstGold',grade);
     }
     return counts;
+  }
+
+  // Inferred from guest lineups with equal positional contributions.
+  // A tie can change the secondary stats even when the OVR stays the same.
+  function winsTie(def,prev,effects,factors,counts) {
+    if (def.category==='feature') {
+      const sum=items=>items.reduce((n,b)=>n+b.value,0);
+      const total=sum(effects)-sum(prev.effects);
+      if (total) return total>0;
+      const peak=items=>Math.max(...items.map(b=>b.value*(factors[b.type]||0)));
+      const strongest=peak(effects)-peak(prev.effects);
+      if (strongest) return strongest>0;
+      const first=counts.get('firstSeen');
+      const order=first?.get(def.id)-first?.get(prev.id);
+      if (order) return order>0;
+      return def.name>prev.name;
+    }
+    if (def.id===10004 && prev.id===10001) return counts.get('firstGold')<11;
+    return def.id<prev.id;
   }
 
   function level(def,n) {
@@ -94,7 +117,9 @@ const TeamColors = (() => {
     return features.filter(f=>sharedPlayers.get(f.id)?.size>=f.minimums[1]);
   }
 
-  function chooseColors(defs,counts,entry,preferred,preview=false) {
+  // A requested feature constrains recruitment only. Each position gets
+  // the strongest active effect in each category, even in a preview.
+  function chooseColors(defs,counts,entry) {
     const {card,grade,position} = entry;
     const factors=weights[aliases[position] || position];
     const chosen={};
@@ -102,25 +127,23 @@ const TeamColors = (() => {
       for (const id of groups(card,grade)) {
         const def=defs[id], k=key(id,card);
         if (!def || k===null) continue;
-        const n=(counts.get(k)||0)+Number(preview);
+        const n=counts.get(k)||0;
         const lv=level(def,n);
         if (!lv) continue;
         const effects=def.boosts[lv];
         const score=effectScore(effects,factors);
-        const rank=score+(def.category==='feature' && id===preferred ? 10000 : 0);
         const prev=chosen[def.category];
-        const platinumTie=id===10004 && prev?.id===10001 && counts.get('firstGold')<11;
-        if (!prev || rank>prev.rank || (rank===prev.rank && (id<prev.id || platinumTie))) {
-          chosen[def.category]={id,name:def.name,lv,n,rank,score,effects};
+        if (!prev || score>prev.score || (score===prev.score && winsTie(def,prev,effects,factors,counts))) {
+          chosen[def.category]={id,name:def.name,lv,n,score,effects};
         }
       }
     }
     return chosen;
   }
 
-  function evaluate(defs,counts,entry,adapt,preferred=0,preview=false) {
+  function evaluate(defs,counts,entry,adapt) {
     const {card,grade,position}=entry;
-    const chosen=chooseColors(defs,counts,entry,preferred,preview);
+    const chosen=chooseColors(defs,counts,entry);
     const delta={};
     let uniform=gradeBonus[grade]+adapt-1;
     for (const color of Object.values(chosen)) {
@@ -137,12 +160,12 @@ const TeamColors = (() => {
     return {stats,chosen,ovr:overall(stats,position)};
   }
 
-  function squad(defs,entries,adapt,preferred=0) {
+  function squad(defs,entries,adapt) {
     const counts=count(entries);
     const ratings={};
     let total=0,players=0;
     for (const entry of entries) {
-      const value=evaluate(defs,counts,entry,adapt,preferred);
+      const value=evaluate(defs,counts,entry,adapt);
       ratings[entry.position]=value;
       if (entry.position!=='GK') {total+=value.ovr;players++;}
     }
@@ -172,7 +195,7 @@ const TeamColors = (() => {
       let sum=0,gk=0;
       for (const entry of entries) {
         // Same weighted total as squad(), without building all 34 display stats.
-        const chosen=chooseColors(defs,counts,entry,feature?.id);
+        const chosen=chooseColors(defs,counts,entry);
         let points=weighted(entry.card.stats,entry.position);
         for (const color of Object.values(chosen)) points+=color.score;
         const ovr=Math.floor(points/100)+gradeBonus[entry.grade]+adapt-1;

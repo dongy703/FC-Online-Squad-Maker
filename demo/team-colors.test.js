@@ -59,7 +59,7 @@ test('자동완성은 표시되는 필드 평균을 우선하고 동률일 때 G
   assert.ok(rank(1430,130)>rank(1429,120));
 });
 
-test('자동완성 점수와 화면의 팀컬러 적용 OVR은 혼합 강화와 특성 우선순위에서도 일치한다',()=>{
+test('특성 인원 조건을 바꿔도 혼합 강화 자동완성 점수는 동일한 선발의 화면 OVR과 일치한다',()=>{
   const entries=make(11,1,[1,2,3]);
   const slots=positions.map(id=>({id}));
   for (const {card,position} of entries) {
@@ -67,9 +67,9 @@ test('자동완성 점수와 화면의 팀컬러 적용 OVR은 혼합 강화와 
     card.stats={...stats,속력:116,가속력:115,'골 결정력':113,크로스:119};
   }
   const picks=Object.fromEntries(entries.map(e=>[e.position,e.card]));
-  for (const preferred of [0,2,3]) {
-    const scoring=TC.scoring(defs,slots,c=>c.grade,5,defs[1],defs[preferred]);
-    const actual=TC.squad(defs,entries.map(e=>({...e,grade:e.card.grade})),5,preferred);
+  const actual=TC.squad(defs,entries.map(e=>({...e,grade:e.card.grade})),5);
+  for (const target of [0,2,3]) {
+    const scoring=TC.scoring(defs,slots,c=>c.grade,5,defs[1],defs[target]);
     const sum=Object.values(actual.ratings).reduce((n,v)=>n+v.ovr,0);
     assert.equal(scoring.evaluate(picks),scoring.rank(sum,actual.ratings.GK.ovr));
   }
@@ -134,15 +134,65 @@ test('0강부터 13강까지 단일 카드의 강화 보정과 0강의 팀컬러
   assert.equal(squad.ratings.ST.chosen.enhance,undefined);
 });
 
-test('자동 적용은 포지션별 가중치로 특성 하나만 고르고, 지정한 특성이 있으면 우선한다',()=>{
+test('겹치는 특성은 포지션별로 하나만 적용하며 같은 명단에서도 대상별로 달라진다',()=>{
   const group=make(3,1,[2,3]);
   const auto=TC.squad(defs,group,1);
   assert.equal(auto.ratings.ST.chosen.feature.id,2);
   assert.equal(auto.ratings.LM.chosen.feature.id,3);
-  const chosen=TC.squad(defs,group,1,3);
-  assert.equal(chosen.ratings.ST.stats['크로스'],103);
-  assert.equal(chosen.ratings.ST.stats['골 결정력'],100);
-  assert.equal(TC.squad(defs,group.slice(0,1),1,3).ratings.ST.chosen.feature,undefined);
+  assert.equal(auto.ratings.ST.stats['크로스'],100);
+  assert.equal(auto.ratings.ST.stats['골 결정력'],103);
+  assert.equal(auto.ratings.LM.stats['크로스'],103);
+  assert.equal(auto.ratings.LM.stats['골 결정력'],100);
+  assert.equal(TC.squad(defs,group.slice(0,1),1).ratings.ST.chosen.feature,undefined);
+});
+
+test('같은 OVR 기여도에서는 전체 보너스와 명단 순서에 따라 실제 스탯을 구분한다',()=>{
+  const features={
+    11:{...color(11,'feature',{1:2},{1:[effect('marking',3)]}),name:'이전 시즌'},
+    12:{...color(12,'feature',{1:2},{1:[effect('crossing',3)]}),name:'최근 시즌'},
+    13:{...color(13,'feature',{1:3},{1:[effect('balance',2),effect('curve',2)]}),name:'공동 기록'}
+  };
+  const entries=make(3);
+  entries[2].position='GK';
+  const keeper=()=>TC.squad(features,entries,1).ratings.GK;
+  entries[0].card.colorIds=[11,12];
+  entries[2].card.colorIds=[11,12];
+  assert.equal(keeper().chosen.feature.id,12);
+  entries[0].card.colorIds=[12];
+  entries[1].card.colorIds=[11];
+  assert.equal(keeper().chosen.feature.id,11);
+  assert.equal(keeper().stats['대인 수비'],103);
+  assert.equal(keeper().stats['크로스'],100);
+  for (const row of entries) row.card.colorIds.push(13);
+  assert.equal(keeper().chosen.feature.id,13);
+  assert.equal(keeper().stats['밸런스'],102);
+  assert.equal(keeper().ovr,100);
+});
+
+test('평균은 필드 선수 기준이며 0.9도 내림하고 비어 있는 자리는 세지 않는다',()=>{
+  const entries=make(11);
+  entries[0].grade=9;
+  entries[1].grade=3;
+  entries[10].grade=13;
+  assert.equal(TC.squad({},entries,1).average,101);
+  assert.equal(TC.squad({},entries.slice(0,2),1).average,109);
+  assert.equal(TC.squad({},entries.slice(-1),1).average,0);
+});
+
+test('가중합과 보너스 합계가 같을 때 단일 항목 기여도가 큰 효과가 선택된다',()=>{
+  const features={
+    21:{...color(21,'feature',{1:2},{1:[effect('ballcontrol',3),effect('balance',2)]}),name:'가'},
+    22:{...color(22,'feature',{1:2},{1:[effect('ballcontrol',2),effect('shortpassing',2),effect('agility',1)]}),name:'나'}
+  };
+  const team=make(3);
+  team[0].card.colorIds=[21,22];
+  team[1].card.colorIds=[21];
+  team[2].card.colorIds=[22];
+  for (const order of [team,team.slice().reverse()]) {
+    const striker=TC.squad(features,order,5).ratings.ST;
+    assert.equal(striker.chosen.feature.id,21);
+    assert.equal(striker.stats['볼 컨트롤'],107);
+  }
 });
 
 test('세 종류를 합친 후에 소수점을 버리고, 팀 평균은 GK를 제외한다',()=>{
@@ -160,11 +210,11 @@ test('세 종류를 합친 후에 소수점을 버리고, 팀 평균은 GK를 �
 
 test('배치 미리보기는 한 명만 추가하고, 후보는 보너스를 받지 않는다',()=>{
   const team=make(8,8,[1,2]);
-  const counts=TC.count(team.slice(1));
-  const v=TC.evaluate(defs,counts,team[0],5,0,true);
+  const counts=TC.count(team);
+  const v=TC.evaluate(defs,counts,team[0],5);
   assert.deepEqual(v,TC.squad(defs,team,5).ratings.ST);
   assert.equal(TC.evaluate(defs,null,team[0],5).ovr,119);
-  assert.equal(counts.get(1),7);
+  assert.equal(counts.get(1),8);
 });
 
 test('다른 소속과 가상 리그 선수를 단일 팀으로 묶지 않는다',()=>{

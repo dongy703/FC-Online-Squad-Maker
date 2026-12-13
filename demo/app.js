@@ -121,7 +121,7 @@ function preview(card,id,g) {
     if (position===id) lineup.push(entry);
     else if (current && current.pid!==card.pid) lineup.push({position,card:current,grade:grade(current)});
   }
-  return TeamColors.evaluate(definitions,TeamColors.count(lineup),entry,ADAPTATION,state.feature);
+  return TeamColors.evaluate(definitions,TeamColors.count(lineup),entry,ADAPTATION);
 }
 function changeGrade(c,g) {
   change(c.name+' '+g+'강',()=>state.grades[c.spid]=Number(g));
@@ -203,7 +203,7 @@ function setup() {
   if (!activeRole(focus)) focus=slots[0].id;
   if (!slots.some(s=>s.role===selectedRole)) selectedRole=activeRole(focus);
   starters=onField().map(({id})=>({card:player(id),position:id,grade:grade(player(id))}));
-  teamResult=TeamColors.squad(definitions,starters,ADAPTATION,state.feature);
+  teamResult=TeamColors.squad(definitions,starters,ADAPTATION);
 }
 function change(label,fn,update=render) {
   const before=JSON.stringify(state);
@@ -902,9 +902,9 @@ function featureControl(search) {
   const area=node('div','featurePicker');
   const related=relatedFeatures(state.team);
   const opts=related.map(f=>[f.id,f.name+' ('+(teamResult.counts.get(f.id)||0)+'/'+f.minimums[1]+')']);
-  const field=select('특성 팀컬러',[[0,'자동 적용'],...opts],state.feature,v=>{
+  const field=select('특성 팀컬러',[[0,'인원 조건 없음'],...opts],state.feature,v=>{
     onlyFeature=false;
-    change('특성 팀컬러 · '+(definitions[v]?.name || '자동 적용'),()=>state.feature=+v);
+    change('특성 팀컬러 · '+(definitions[v]?.name || '인원 조건 없음'),()=>state.feature=+v);
   });
   field.disabled=!opts.length;
   const heading=sectionTitle('특성 팀컬러');
@@ -919,7 +919,11 @@ function featureControl(search) {
   const chosen=related.find(f=>f.id===state.feature);
   if (chosen) {
     const n=teamResult.counts.get(chosen.id)||0;
-    area.append(node('p',n>=chosen.minimums[1]?'effect':'muted',describeEffects(chosen.boosts[1])));
+    const applied=Object.values(teamResult.ratings).filter(v=>v.chosen.feature?.id===chosen.id).length;
+    area.append(node('p',applied?'effect':'muted',describeEffects(chosen.boosts[1])));
+    if (n>=chosen.minimums[1] && applied<n) {
+      area.append(node('p','muted','대상 '+n+'명 중 '+applied+'명 적용 · 나머지는 다른 특성 적용'));
+    }
     if (chosen.available<chosen.minimums[1]) {
       area.append(node('p','warning','보유 데이터 '+chosen.available+'명 / 필요 '+chosen.minimums[1]+'명'));
     }
