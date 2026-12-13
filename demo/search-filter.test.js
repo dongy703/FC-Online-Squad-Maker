@@ -18,6 +18,24 @@ function fixture() {
   return {card,env,f,pass:()=>filter.matches(card,f,env)};
 }
 
+test('이름과 클래스는 어느 순서로 입력해도 동일하게 검색한다',()=>{
+  const {card,env,pass}=fixture();
+  card.season='AX';
+  for (const term of ['ax 가상선수','가상 선수 AX','AX가상 선수','가상·선수']) {
+    env.term=filter.normalize(term);
+    assert.ok(pass(),term);
+  }
+  env.term=filter.normalize('다른클래스 가상선수');
+  assert.ok(!pass());
+});
+
+test('1조 BP 이상 카드도 강화 단계별 가격 범위에 반영한다',()=>{
+  const {card}=fixture();
+  assert.equal(filter.priceLimit([card]),filter.ranges.price[2]);
+  card.prices[13]='1950000000000';
+  assert.equal(filter.priceLimit([card]),2_000_000_000);
+});
+
 test('클럽 경력과 소속 기간을 함께 적용한다',()=>{
   const {f,pass}=fixture();
   Object.assign(f,{league:1,club:'서울',year:2023});

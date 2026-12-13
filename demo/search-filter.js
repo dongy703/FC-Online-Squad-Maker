@@ -1,6 +1,20 @@
 'use strict';
 const PlayerFilter = (() => {
   const normalize = value => String(value ?? '').toLowerCase().replace(/[\s.·-]/g,'');
+  function matchesName(card,term) {
+    const name=normalize(card.name),season=normalize(card.season);
+    return (name+season).includes(term) || (season+name).includes(term);
+  }
+  function priceLimit(cards) {
+    let max=ranges.price[2];
+    // The filter is in thousands of BP. Round up to the next 100 billion.
+    for (const c of cards) {
+      for (const bp of Object.values(c.prices)) {
+        if (+bp>max*1000) max=Math.ceil(+bp/100_000_000_000)*100_000_000;
+      }
+    }
+    return max;
+  }
   const groups = {FW:['ST','CF','LW','RW'], MF:['CM','CAM','CDM','LM','RM'],
     DF:['CB','RB','LB','RWB','LWB'], GK:['GK']};
   const ranges = {
@@ -31,7 +45,7 @@ const PlayerFilter = (() => {
   const skill=(p,g)=>Math.min(6,(p?.skillmoves??0)+1+Number(g>=5)+Number(g>=8)+Number(g>=13));
   function matches(c,f,env) {
     const p=c.profile;
-    if (env.term && !normalize(c.name+' '+c.season).includes(env.term)) return false;
+    if (env.term && !matchesName(c,env.term)) return false;
     if (f.seasons.size && !f.seasons.has(c.season)) return false;
     if (f.color && !c.colorIds.includes(f.color)) return false;
     if (f.foot && c.foot!==f.foot || f.weak && c.weak!==f.weak) return false;
@@ -60,6 +74,6 @@ const PlayerFilter = (() => {
     }
     return rows;
   }
-  return {normalize,groups,ranges,defaults,matches,skill,groupCards};
+  return {normalize,matchesName,priceLimit,groups,ranges,defaults,matches,skill,groupCards};
 })();
 if (typeof module!=='undefined') module.exports=PlayerFilter;

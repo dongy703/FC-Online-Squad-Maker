@@ -110,8 +110,13 @@ function preview(card,id,g) {
   const entry={card,grade:g,position:isSub(id)?card.pos:id};
   if (isSub(id)) return TeamColors.evaluate(definitions,null,entry,ADAPTATION);
   if (player(id)===card && grade(card)===g) return teamResult.ratings[id];
-  const other=TeamColors.count(starters.filter(s=>s.position!==id));
-  return TeamColors.evaluate(definitions,other,entry,ADAPTATION,state.feature,true);
+  const lineup=[];
+  for (const {id:position} of slots) {
+    const current=player(position);
+    if (position===id) lineup.push(entry);
+    else if (current && current.pid!==card.pid) lineup.push({position,card:current,grade:grade(current)});
+  }
+  return TeamColors.evaluate(definitions,TeamColors.count(lineup),entry,ADAPTATION,state.feature);
 }
 function changeGrade(c,g) {
   change(c.name+' '+g+'강',()=>state.grades[c.spid]=Number(g));
@@ -120,7 +125,7 @@ function fmt(amount) {
   const n = BigInt(amount);
   if (!n) return '0';
   const result=[];
-  for (const [unit,suffix] of [[1000000000000n,'조'],[100000000n,'억'],[10000n,'만'],[1n,'']]) {
+  for (const [unit,suffix] of [[10000000000000000n,'경'],[1000000000000n,'조'],[100000000n,'억'],[10000n,'만'],[1n,'']]) {
     const value = (n/unit)%10000n;
     if (value) result.push(value.toLocaleString('ko-KR')+suffix);
     if (result.length===2) break;
@@ -174,13 +179,22 @@ function setup() {
     state.feature=state.team?old.id:0;
   }
   if (!state.team || !definitions[state.feature]) state.feature=0;
+  if (state.feature && affiliations.some(d=>d.name===state.team && d.kind==='nation') &&
+      !relatedFeatures(state.team).some(f=>f.id===state.feature)) state.feature=0;
   slots=lineup(state.shape);
   for (const s of slots) {
     s.role=state.roleMap[s.id] || s.role;
     if (state.layout[s.id]) [s.x,s.y]=state.layout[s.id];
   }
   activeRules=Squad.forFormation(state.rules,slots);
-  for (const id in state.picks) if (!player(id) || !allIds().includes(id)) delete state.picks[id];
+  const ids=allIds();
+  for (const id in state.picks) if (!player(id) || !ids.includes(id)) delete state.picks[id];
+  // Only placed cards have individual settings. Undo and saved squads keep
+  // independent snapshots, including the original settings of removed cards.
+  const placed=new Set(Object.values(state.picks));
+  for (const settings of [state.grades,state.photos]) {
+    for (const spid of Object.keys(settings)) if (!placed.has(+spid)) delete settings[spid];
+  }
   if (!activeRole(focus)) focus=slots[0].id;
   if (!slots.some(s=>s.role===selectedRole)) selectedRole=activeRole(focus);
   starters=onField().map(({id})=>({card:player(id),position:id,grade:grade(player(id))}));
@@ -872,12 +886,8 @@ function relatedFeatures(team) {
     }
   }
   const features=Object.values(definitions).filter(d=>d.category==='feature');
-  const nationalIcons=new Set(features.filter(f=>f.name.includes(main.name)).map(f=>f.icon));
-  const available=features.filter(f=>{
-    if (main.kind==='club') return f.icon==='l'+main.team;
-    if (main.kind==='nation') return nationalIcons.has(f.icon);
-    return matching.get(f.id)?.size>=f.minimums[1];
-  }).map(f=>({...f,available:matching.get(f.id)?.size || 0})).sort((a,b)=>b.id-a.id);
+  const available=TeamColors.relatedFeatures(main,features,matching)
+    .map(f=>({...f,available:matching.get(f.id)?.size || 0})).sort((a,b)=>b.id-a.id);
   featureOptions.set(team,available);
   return available;
 }
@@ -1013,6 +1023,11 @@ function saveForm() {
   title.value=state.title;
   title.maxLength=30;
   title.setAttribute('aria-label','스쿼드 제목');
+  title.oninput=()=>{state.title=title.value;};
+  title.onchange=()=>write('current',state);
+  title.onkeydown=e=>{
+    if (e.key==='Enter' && !e.isComposing) save.click();
+  };
   const save=btn('이 이름으로 저장',()=>{
     const name=title.value.trim();
     if (!name) {title.focus();return;}
@@ -1159,7 +1174,8 @@ function profile(c,id,g,value) {
   }
   const controls=node('div','bioControls');
   controls.append('강화',gradeButton('강화 등급',g,v=>{
-    if (!search) changeGrade(c,v);
+    if (search) setResultGrade(c,v);
+    else changeGrade(c,v);
     details(c,id,v);
   }));
   if (search && !allIds().some(slot=>player(slot)?.pid===c.pid)) {

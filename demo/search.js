@@ -6,6 +6,7 @@ const clubs=directory.clubs || [];
 const continents=new Map(nations.map(([id,,region])=>[id,region]));
 const leagueByName=new Map(clubs.map(([,name,id])=>[PlayerFilter.normalize(name),id]));
 const localSeasons=new Map(cards.map(c=>[Math.floor(c.spid/1000000),c.season]));
+PlayerFilter.ranges.price[2]=PlayerFilter.priceLimit(cards);
 const colorsForSearch=Object.values(definitions).filter(d=>d.category!=='enhance' && d.id<90000000)
   .sort((a,b)=>a.name.localeCompare(b.name,'ko'));
 const colorTypes={club:'클럽 팀컬러',nation:'국가 팀컬러',relation:'관계 팀컬러',special:'스페셜 팀컬러'};
@@ -16,8 +17,13 @@ const ownedTraits=[...data.gold,...ordinaryTraits].map(toPair);
 let filters, source, order, rankingPosition, searched;
 const rowGrades=new Map();
 const foldedOpen=new Set();
+let searchPool;
 
 function customPool(id,includeAssigned=false) {
+  // The regular results and name suggestions share the same eligible cards
+  // until the slot, role or team conditions change.
+  const reuse=$('search').open && id===picker && !includeAssigned;
+  if (reuse && searchPool) return searchPool;
   const taken=new Set(allIds().filter(s=>s!==id && player(s)).map(s=>player(s).pid));
   let eligible;
   if (isSub(id)) {
@@ -32,8 +38,10 @@ function customPool(id,includeAssigned=false) {
       eligible.push(...cards.filter(c=>taken.has(c.pid) && Squad.matches(c,state.team,rule) && (!need || c.weak===5)));
     }
   }
-  return $('search').open && onlyFeature && state.feature ?
-    eligible.filter(c=>c.colorIds.includes(state.feature)) : eligible;
+  if ($('search').open && onlyFeature && state.feature)
+    eligible=eligible.filter(c=>c.colorIds.includes(state.feature));
+  if (reuse) searchPool=eligible;
+  return eligible;
 }
 
 function searchGrade(g) {
@@ -71,6 +79,7 @@ function resetSearch() {
   $('query').focus({preventScroll:true});
 }
 function searchOptions() {
+  searchPool=null;
   const role=activeRole(picker);
   const rule=activeRules[role];
   const summary=[state.team, state.feature && definitions[state.feature]?.name,
@@ -119,7 +128,7 @@ function field(label,list,value,update,disabled=false) {
       input.placeholder=label+' 검색';
       input.oninput=()=>fill(input.value);
       input.onkeydown=e=>{
-        if (e.key==='Enter') {e.preventDefault();items.children[1]?.click();}
+        if (e.key==='Enter' && !e.isComposing) {e.preventDefault();items.children[1]?.click();}
       };
       menu.append(input);
     }
@@ -383,9 +392,15 @@ function sourceCards(id) {
   const eligible=new Map(list.map(c=>[c.spid,c]));
   return {list:subset.map(spid=>eligible.get(spid)).filter(Boolean),listGrades};
 }
-function results() {
+function setResultGrade(card,grade) {
+  rowGrades.set(card.spid,grade);
+  results(true);
+}
+function results(keepPage=false) {
   if (!$('search').open) return;
   const container=$('results');
+  const scroll=keepPage?container.scrollTop:0;
+  const limit=keepPage?Math.max(40,container.querySelectorAll('.resultGroup').length):40;
   container.scrollTop=0;container.replaceChildren();
   [...$('sources').children].forEach((b,i)=>pressed(b,i===source));
   [...$('sort').children].forEach(b=>pressed(b,b.dataset.order===order));
@@ -431,8 +446,8 @@ function results() {
   }
   const used=new Set(allIds().filter(player).map(slot=>player(slot).pid));
   let shown=0;
-  function next() {
-    for (const group of groups.slice(shown,shown+40)) {
+  function next(count=40) {
+    for (const group of groups.slice(shown,shown+count)) {
       const block=node('div','resultGroup');
       const first=group[0];
       const children=node('div','otherClasses');
@@ -462,13 +477,14 @@ function results() {
       }
       container.append(block);
     }
-    shown+=40;
+    shown+=count;
     if (shown<groups.length) {
       const more=btn('선수 더 보기',()=>{more.remove();next();},'secondary');
       container.append(more);
     }
   }
-  next();
+  next(limit);
+  container.scrollTop=scroll;
 }
 function resultRow(c,id,current,used) {
   const row=node('div','result');
@@ -490,21 +506,14 @@ function resultRow(c,id,current,used) {
   more.setAttribute('aria-label',c.season+' '+c.name+' 미리보기');
   const price=node('span','amount');
   const gradeWrap=node('div','rowGrade');
-  function update(g) {
-    current=g;
-    const display=preview(c,id,g);
-    price.textContent=fmt(cost(c,g))+' BP';
-    price.title=cost(c,g).toLocaleString('ko-KR')+' BP';
-    ovr.textContent=c.ovr[c.pos]+TeamColors.gradeBonus[g];
-    const score=directory.scores?.[c.spid];
-    add.title=(used?'배치 중 · ':'')+(isSub(id)?c.pos:id)+' '+display.ovr+' · '+g+'강'+
-      (score==null?'':' · 평점 '+score.toFixed(1));
-    gradeWrap.replaceChildren(gradeButton(c.season+' '+c.name+' 강화 등급',g,newGrade=>{
-      rowGrades.set(c.spid,newGrade);
-      update(newGrade);
-    }));
-  }
-  update(current);
+  const display=preview(c,id,current);
+  price.textContent=fmt(cost(c,current))+' BP';
+  price.title=cost(c,current).toLocaleString('ko-KR')+' BP';
+  ovr.textContent=c.ovr[c.pos]+TeamColors.gradeBonus[current];
+  const score=directory.scores?.[c.spid];
+  add.title=(used?'배치 중 · ':'')+(isSub(id)?c.pos:id)+' '+display.ovr+' · '+current+'강'+
+    (score==null?'':' · 평점 '+score.toFixed(1));
+  gradeWrap.append(gradeButton(c.season+' '+c.name+' 강화 등급',current,g=>setResultGrade(c,g)));
   below.append(gradeWrap,more,price);
   info.append(nameLine,below);
   const action=node('div','rowActions');
@@ -542,7 +551,7 @@ function quickSearch(id,trigger) {
     const term=PlayerFilter.normalize(input.value);
     list.replaceChildren();
     if (term.length<2) {input.focus();return;}
-    const matches=customPool(id).filter(c=>PlayerFilter.normalize(c.name).includes(term))
+    const matches=customPool(id).filter(c=>PlayerFilter.matchesName(c,term))
       .sort((a,b)=>b.ovr[b.pos]-a.ovr[a.pos]);
     for (const c of matches) {
       const button=btn('',()=>{picker=id;focusRole(id);put(c,state.level);picker='';});
@@ -573,8 +582,14 @@ $('foldClasses').onclick=()=>{
   el.textContent=closed?'상세 보기':'상세 닫기';
 };
 $('query').oninput=()=>{source=0;runSearch();};
-typeahead($('query'),term=>[...new Set(customPool(picker).map(c=>c.name)
-  .filter(n=>PlayerFilter.normalize(n).includes(term)))].map(n=>['',n,n]),name=>{
+typeahead($('query'),term=>{
+  const names=new Set();
+  for (const card of customPool(picker)) {
+    if (PlayerFilter.normalize(card.name).includes(term)) names.add(card.name);
+    if (names.size===24) break;
+  }
+  return [...names].map(n=>['',n,n]);
+},name=>{
     $('query').value=name;source=0;runSearch();
   });
 $('moreFilters').onclick=()=>{

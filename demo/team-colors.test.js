@@ -22,6 +22,17 @@ const defs = {
   10004:grade(10004,4,5)
 };
 
+test('요약은 정수 경계에서 1을 잃지 않고 실제 소수점만 버린다',()=>{
+  for (let n=1;n<=200;n++) {
+    const uniform=Object.fromEntries(Object.keys(stats).map(k=>[k,n]));
+    for (const keeper of [true,false]) {
+      assert.deepEqual(Object.values(TC.summary(uniform,keeper)),Array(6).fill(n));
+    }
+  }
+  assert.equal(TC.summary({...stats,속력:101},false).스피드,100);
+  assert.equal(TC.summary({...stats,속력:102},false).스피드,101);
+});
+
 test('라인별 요약은 실제 배치 위치와 보너스 적용 후 능력치를 사용한다',()=>{
   const entries=make(11,5,[1]);
   entries[0].position='LS';
@@ -61,6 +72,16 @@ test('같은 급여라도 기존 선수까지 강화 팀컬러가 발동하는 �
   const result=complete({slots,picks,cards,rules:{공통:{min:0,traits:[]}},salaryCap:125,...scoring});
   assert.equal(result.LDM,cards[1]);
   assert.equal(result.ST,picks.ST);
+});
+
+test('국가 이름의 일부가 들어간 클럽 특성은 국가 대표팀 목록과 분리한다',()=>{
+  const features=[
+    {name:'2026 가상국',icon:'l100'}, {name:'가상국 듀오',icon:'l200'},
+    {name:'전설의 동료',icon:'l200'}, {name:'동백 가상국인 듀오',icon:'l300'},
+    {name:'동백 황금 세대',icon:'l300'}
+  ];
+  assert.deepEqual(TC.relatedFeatures({kind:'nation',name:'가상국'},features),features.slice(0,3));
+  assert.deepEqual(TC.relatedFeatures({kind:'club',team:300},features),features.slice(3));
 });
 
 test('소속 단계는 선발의 해당 선수만 센다',()=>{

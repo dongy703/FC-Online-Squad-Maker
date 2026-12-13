@@ -82,6 +82,18 @@ const TeamColors = (() => {
     return lv;
   }
 
+  function relatedFeatures(main,features,sharedPlayers) {
+    if (main.kind==='club') return features.filter(f=>f.icon==='l'+main.team);
+    if (main.kind==='nation') {
+      // Year-specific badges can differ. A nationality embedded in a club
+      // nickname must not turn that club's crest into a national badge.
+      const name=' '+main.name+' ';
+      const badges=new Set(features.filter(f=>f.icon && (' '+f.name+' ').includes(name)).map(f=>f.icon));
+      return features.filter(f=>badges.has(f.icon));
+    }
+    return features.filter(f=>sharedPlayers.get(f.id)?.size>=f.minimums[1]);
+  }
+
   function evaluate(defs,counts,entry,adapt,preferred=0,preview=false) {
     const {card,grade,position} = entry;
     const factors=weights[aliases[position] || position];
@@ -157,19 +169,21 @@ const TeamColors = (() => {
   }
 
   function summary(stats,keeper) {
-    const mix = (...parts)=>Math.trunc(parts.reduce((sum,[key,w])=>sum+stats[labels[key]]*w,0));
+    // Apply integer percentages before truncating once. Floating-point
+    // coefficients can turn an exact 110 into 109.99999999999999.
+    const mix = (...parts)=>Math.trunc(parts.reduce((sum,[key,w])=>sum+stats[labels[key]]*w,0)/100);
     if (keeper) return {
       다이빙:stats['GK 다이빙'], 핸들링:stats['GK 핸들링'], 킥:stats['GK 킥'],
-      반응속도:stats['GK 반응속도'], 스피드:mix(['sprintspeed',.6],['acceleration',.4]),
+      반응속도:stats['GK 반응속도'], 스피드:mix(['sprintspeed',60],['acceleration',40]),
       위치선정:stats['GK 위치 선정']
     };
     return {
-      스피드:mix(['sprintspeed',.55],['acceleration',.45]),
-      슛:mix(['finishing',.45],['shotpower',.2],['longshots',.2],['positioning',.05],['volleys',.05],['penalties',.05]),
-      패스:mix(['shortpassing',.35],['vision',.2],['crossing',.2],['longpassing',.15],['freekickaccuracy',.05],['curve',.05]),
-      드리블:mix(['dribbling',.5],['ballcontrol',.3],['agility',.1],['balance',.05],['reactions',.05]),
-      수비:mix(['marking',.3],['standingtackle',.3],['interceptions',.2],['headingaccuracy',.1],['slidingtackle',.1]),
-      피지컬:mix(['strength',.5],['stamina',.25],['aggression',.2],['jumping',.05])
+      스피드:mix(['sprintspeed',55],['acceleration',45]),
+      슛:mix(['finishing',45],['shotpower',20],['longshots',20],['positioning',5],['volleys',5],['penalties',5]),
+      패스:mix(['shortpassing',35],['vision',20],['crossing',20],['longpassing',15],['freekickaccuracy',5],['curve',5]),
+      드리블:mix(['dribbling',50],['ballcontrol',30],['agility',10],['balance',5],['reactions',5]),
+      수비:mix(['marking',30],['standingtackle',30],['interceptions',20],['headingaccuracy',10],['slidingtackle',10]),
+      피지컬:mix(['strength',50],['stamina',25],['aggression',20],['jumping',5])
     };
   }
 
@@ -197,6 +211,6 @@ const TeamColors = (() => {
     });
   }
 
-  return {labels,aliases,gradeBonus,overall,level,count,evaluate,squad,scoring,summary,lineOf,lineAverages};
+  return {labels,aliases,gradeBonus,overall,level,relatedFeatures,count,evaluate,squad,scoring,summary,lineOf,lineAverages};
 })();
 if (typeof module!=='undefined') module.exports=TeamColors;

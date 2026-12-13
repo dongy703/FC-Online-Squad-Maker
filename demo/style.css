@@ -409,7 +409,7 @@ body.night .effect{color:#56de94}
 }
 
 /* Player preview */
-#detail{width:min(1280px,96vw);border:1px solid #d5d9e5;background:#fff;color:#111531;box-shadow:0 7px 30px #1a214526;max-height:96dvh;border-radius:5px;overflow:auto;font-family:Arial,"Malgun Gothic",sans-serif}
+#detail{width:min(1280px,96vw);border:1px solid #d5d9e5;background:#fff;color:#111531;box-shadow:0 7px 30px #1a214526;max-height:96dvh;border-radius:5px;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;color-scheme:light;font-family:Arial,"Malgun Gothic",sans-serif}
 #detail::backdrop{background:#171a221c}
 #detail>.close{z-index:3;height:35px;border:0;color:#71778c;right:5px;top:4px}
 #detail button:focus:not(:focus-visible){outline:none}
@@ -499,7 +499,8 @@ body.night .effect{color:#56de94}
  .bioName{flex-wrap:wrap;margin-bottom:9px;gap:4px;padding-right:20px}
  .bioName .season{width:20px}
  .bioName .salary{width:20px;height:22px}
- .bioName h2{font-size:15px}
+ .bioName h2{font-size:15px;overflow-wrap:anywhere}
+ .bioClubs{flex-wrap:wrap;overflow-wrap:anywhere}
  .external{font-size:10px;line-height:20px;margin:1px 0 0;padding-left:6px}
  .external:after{font-size:12px;padding:0 4px}
  .bioParts>span{padding:0 4px;line-height:13px}
