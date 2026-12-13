@@ -487,18 +487,21 @@ function summary() {
   const team=metric('팀컬러','','','clubMetric');
   const groups=activeColors();
   for (const [category,title] of Object.entries(colorName)) {
-    const value=btn(title,()=>showColors(category));
-    value.append(node('b','',groups[category].length));
+    const value=btn('',()=>showColors(category));
+    value.innerHTML='<svg aria-hidden="true"><use href="#i-'+category+'"/></svg>';
+    value.append(node('span','',title),node('b','',groups[category].length));
+    value.classList.toggle('applied',groups[category].length>0);
+    value.setAttribute('aria-label',title+' 팀컬러 '+groups[category].length+'개');
     value.title=groups[category].map(c=>c.name+' '+c.lv+'단계').join(' · ')||'미적용';
     team.querySelector('strong').append(value);
   }
   team.lastChild.textContent=(state.team?state.team+' · ':'')+'선발 '+starters.length+'/11';
   const pay=metric('급여', '',wages>315?'+ '+(wages-315)+' 초과':Math.round(wages/315*100)+'%','payMetric');
-  pay.querySelector('strong').append(node('b',wages>315?'danger':'',wages),' / 315');
+  pay.querySelector('strong').append(node('b',wages>315?'danger':'',wages),'/315');
   const bar=node('progress');
   bar.max=315;bar.value=wages;pay.lastChild.prepend(bar);
-  const average=metric('OVR (평균)',mean,ratings.length?'최고 '+Math.max(...ratings)+' ▲　최저 '+Math.min(...ratings)+' ▼':'선발 기준');
-  const value=metric('스쿼드 가치 (BP)',fmt(all),'선발 '+fmt(sum(starters.map(s=>s.id)))+' BP');
+  const average=metric('OVR(평균)',mean,ratings.length?'최고 '+Math.max(...ratings)+' ▲　최저 '+Math.min(...ratings)+' ▼':'선발 기준');
+  const value=metric('스쿼드 가치(BP)',fmt(all),'선발 '+fmt(sum(starters.map(s=>s.id)))+' BP');
   value.title=all.toLocaleString('ko-KR')+' BP';
   $('summary').replaceChildren(team,pay,average,value);
 }
@@ -558,6 +561,7 @@ function seasonChoices(trigger,id,c) {
         state.picks[id]=next.spid;
         state.grades[next.spid]=g;
       });
+      if ($('detail').open) details(next,id,g);
     },delta>0?'up':'down');
     item.setAttribute('aria-label',next.season+' 시즌');
     item.title=next.season+' · '+ovr+' ('+diff+') · 급여 '+next.salary+' · '+fmt(cost(next,g))+' BP';
@@ -568,7 +572,7 @@ function seasonChoices(trigger,id,c) {
   }
   choices(trigger,menu,'season');
 }
-function photoChoices(trigger,c) {
+function photoChoices(trigger,c,id) {
   const panel=node('div','photoOptions');
   const gallery=node('div','photoGrid');
   const items=versions(c);
@@ -579,6 +583,7 @@ function photoChoices(trigger,c) {
         if (reset) delete state.photos[c.spid];
         else state.photos[c.spid]=photo.spid;
       });
+      if ($('detail').open) details(c,id,grade(c));
     });
     b.title=reset?'기본 제공 사진':photo.season;
     b.setAttribute('aria-label',b.title);
@@ -614,7 +619,7 @@ function cardControls(id) {
   link.href=playerURL(c,grade(c));
   link.target='_blank';link.rel='noopener';
   const level=gradeButton(c.name+' 강화 등급',grade(c),g=>changeGrade(c,g),'individual');
-  const photo=tool('photoButton','선수 사진 변경',b=>photoChoices(b,c));
+  const photo=tool('photoButton','선수 사진 변경',b=>photoChoices(b,c,id));
   const coach=tool('coachButton','훈련 코치',b=>status(b,'훈련 코치','선택된 훈련 코치가 없습니다.'));
   const special=tool('specialButton','획득 특성',b=>status(b,'획득 특성','선택된 획득 특성이 없습니다.'));
   const remove=tool('trash','삭제',()=>change(c.name+' 삭제',()=>delete state.picks[id]));
@@ -1076,6 +1081,15 @@ function profile(c,id,g,value) {
   }));
   if (search && !allIds().some(slot=>player(slot)?.pid===c.pid)) {
     controls.append(btn('스쿼드에 추가',()=>{$('detail').close();put(c,g);},'green'));
+  } else if (!search) {
+    const edits=node('div','touchActions');
+    edits.append(btn('시즌',e=>seasonChoices(e.currentTarget,id,c)),
+      btn(data.sample?'유니폼':'사진',e=>photoChoices(e.currentTarget,c,id)),
+      btn('삭제',()=>{
+        $('detail').close();
+        change(c.name+' 삭제',()=>delete state.picks[id]);
+      }));
+    controls.append(edits);
   }
   box.append(top,ranks,parts,clubs,traits,controls);
   return box;
@@ -1152,7 +1166,7 @@ function render() {
 }
 function showTab(i) {
   tab=i;tactics=false;render();
-  if (matchMedia('(max-width: 900px)').matches) $('side').scrollIntoView({block:'start'});
+  if (matchMedia('(max-width: 900px)').matches) $('panels').scrollIntoView({block:'start'});
 }
 $('shape').onclick=()=>pickerList('shape',Object.keys(formations).map(id=>[id,id]),switchShape);
 $('view').onclick=()=>pickerList('view',Object.entries(views),v=>change('표시 방식 · '+views[v],()=>state.view=v));
@@ -1169,6 +1183,7 @@ for (const [i,b] of [...$('modes').children].entries()) b.onclick=()=>{
 };
 function theme(dark) {
   document.body.classList.toggle('night',dark);
+  $('theme').querySelector('span').textContent=dark?'DARK':'LIGHT';
   pressed($('theme'),dark);
 }
 theme(read('dark',false));

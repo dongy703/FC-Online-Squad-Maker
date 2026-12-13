@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{--rollover:#07f468;--card-green:#16f364;font-family:"Pretendard","Malgun Gothic",Arial,sans-serif;--green:#00e662;--bright:#00c955;--purple:#4f00f7;--ink:#1c1e28;--sub:#687080;--bg:#eeeef1;--paper:white;--line:#dce0e6;--soft:#f4f5f8;--hover:#e5faed;--shadow:0 9px 24px #13132d10}
+:root{--rollover:#07f468;--card-green:#16f364;font-family:SquadText,"Pretendard","Malgun Gothic",Arial,sans-serif;--green:#01d549;--bright:#01d549;--purple:#4b00fa;--ink:#171820;--sub:#626774;--bg:#eaeaec;--paper:white;--line:#dce0e6;--soft:#f4f5f8;--hover:#e5faed;--shadow:0 9px 24px #13132d10}
 body{margin:0;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;word-break:keep-all}
 body.night{color-scheme:dark;--ink:#f0f2f8;--sub:#acb0bf;--bg:#14151a;--paper:#24262d;--line:#40434b;--soft:#30323c;--hover:#184332}
 h2,h3,p{margin:0}
@@ -17,31 +17,38 @@ button:not(:disabled):active{filter:brightness(.89)}
 select{appearance:none;padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,#8b9099 50%),linear-gradient(135deg,#8b9099 50%,transparent 50%);background-position:calc(100% - 16px) 51%,calc(100% - 11px) 51%;background-repeat:no-repeat;background-size:5px 5px}
 .green{background:var(--green);color:#071b13;font-weight:800}
 header,header nav,.tools,.brand,.switch,.toolbar,.benchHead,footer,.dialogHead,.savedRow,h3{display:flex;align-items:center}
-header{background:var(--paper);height:56px;border-bottom:1px solid var(--line);justify-content:space-between;padding-left:3%;position:relative}
+header{background:var(--paper);height:50px;border-bottom:1px solid var(--line);justify-content:space-between;padding-left:max(16px,1.3vw);position:relative}
 .brand{font:1000 italic 23px/1 Arial,sans-serif;letter-spacing:-1.5px;transform:skew(-6deg);color:var(--ink)}
 .brand span{color:#00bc55;padding-left:3px}
 .brand i{width:24px;height:23px;transform:skew(-19deg);margin-right:8px;background:linear-gradient(90deg,var(--ink) 0 25%,transparent 25% 36%,var(--ink) 36% 62%,transparent 62% 73%,var(--green) 73%);clip-path:polygon(0 0,100% 0,100% 70%,25% 100%,0 100%)}
 header nav{position:absolute;left:50%;transform:translateX(-50%);height:100%}
-header nav>*{width:156px;height:100%;border-left:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+header nav>*{width:160px;font-size:16px;height:100%;border-left:1px solid var(--line);display:flex;align-items:center;justify-content:center}
 header nav b{box-shadow:inset 0 -3px var(--green)}
 header nav button{border-right:1px solid var(--line);color:var(--sub)}
 .tools{height:100%;gap:12px}
 #save{height:100%;padding:0 34px 0 47px;clip-path:polygon(12% 0,100% 0,100% 100%,0 100%)}
-#theme{width:33px;height:33px;background:var(--soft);border-radius:50%}
-main{width:min(1280px,94%);margin:26px auto}
+#theme{width:68px;background:#101116;color:white;height:19px;border-radius:14px;font:700 10px Arial;position:relative;padding-right:18px;margin-right:10px}
+#theme i{position:absolute;right:-1px;width:25px;height:25px;border-radius:50%;background:var(--green);display:grid;place-items:center}
+#theme i:after{content:"";width:10px;height:10px;border-radius:50%;background:#101116}
+#theme[aria-pressed=true]{padding:0 0 0 20px;background:#f3f4f8;color:#101116}
+#theme[aria-pressed=true] i{right:auto;left:0}
+main{width:min(1280px,94%);margin:50px auto 24px}
 .switch>*{flex:1;height:100%}
-.modes{border:4px solid var(--green);height:54px}
-.modes button{font-size:18px;font-weight:800;color:var(--sub)}
+.modes{border:6px solid var(--green);height:70px}
+.modes button{font-size:20px;font-weight:700;color:var(--sub)}
 .modes [aria-pressed=true]{background:var(--green);color:#051916}
-#summary{display:grid;grid-template-columns:1fr 1fr .9fr 1.55fr;text-align:center;padding:23px 0;border-bottom:1px solid #a2a4aa59;margin-bottom:24px}
+#summary{display:grid;grid-template-columns:20.5fr 19.5fr 17.8fr 42.2fr;text-align:center;padding:28px 0;min-height:152px;border-bottom:1px solid #a2a4aa80;margin-bottom:50px;font-variant-numeric:tabular-nums}
 .metric{display:grid;align-content:space-between;justify-items:center;gap:5px;min-width:0;color:var(--sub)}
 .metric+.metric{border-left:1px dashed #9da1ad60}
-.metric strong{font:700 27px/1.25 Arial,"Malgun Gothic",sans-serif;color:var(--ink);letter-spacing:-.8px;max-width:95%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.metric>span{font-size:18px;line-height:24px}
+.metric strong b{font-weight:inherit}
+.metric strong{font:600 30px/1.2 SquadText,Arial,"Malgun Gothic",sans-serif;color:var(--ink);letter-spacing:-.8px;max-width:95%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .clubMetric strong{font-size:20px;align-self:center}
-.metric small{display:flex;gap:9px;align-items:center;font-size:12px}
+.metric small{display:flex;gap:10px;align-items:center;font-size:14px;max-width:96%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.clubMetric small{display:block}
 .payMetric b{color:#00bb51}
 .payMetric b.danger,.warning{color:#f0415d}
-progress{appearance:none;height:7px;width:115px;background:var(--line);border:0}
+progress{appearance:none;height:10px;width:clamp(78px,11vw,140px);background:var(--line);border:0}
 progress::-webkit-progress-bar{background:#cfd0d6}
 progress::-webkit-progress-value{background:var(--bright)}
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) 374px;align-items:start;gap:clamp(22px,3vw,50px)}
@@ -62,7 +69,7 @@ progress::-webkit-progress-value{background:var(--bright)}
 #skin[aria-expanded=true] i:after{transform:rotate(135deg)}
 #toggleGold[aria-pressed=true] span{color:#04bd50}
 #toggleGold[aria-pressed=true] i:after{content:"";position:absolute;width:14px;height:7px;left:4px;top:1px;transform:rotate(-45deg);border:solid #00ce4e;border-width:0 0 2px 2px}
-#pitch{position:relative;margin:43px 0 16px;aspect-ratio:884/770;isolation:isolate;container-type:inline-size;--pad:var(--image-pad-new,none)}
+#pitch{position:relative;margin:30px 0 16px;aspect-ratio:884/770;isolation:isolate;container-type:inline-size;--pad:var(--image-pad-new,none)}
 
 .surface{position:absolute;inset:5.195% 0 0;isolation:isolate;clip-path:polygon(17% 0,83% 0,100% 100%,0 100%);background:repeating-radial-gradient(ellipse at 50% 42%,#191919 0 6%,#1d1d1d 6% 12%);z-index:-1;overflow:hidden}
 .surface:after{content:"";position:absolute;inset:0;mix-blend-mode:color;background:var(--tint,transparent)}
@@ -132,11 +139,13 @@ progress::-webkit-progress-value{background:var(--bright)}
 #bench{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));container-type:inline-size}
 #bench .benchPlace{font-size:1.23cqw}
 #bench .quick{left:-3%}
-aside{border-radius:5px;background:var(--paper);box-shadow:var(--shadow)}
-.panels{gap:1px;height:46px;background:#7351fa;color:#e5dcff;border-radius:4px 4px 0 0;overflow:hidden}
-.panels button{background:#4e14df}
-.panels [aria-pressed=true]{background:#4000d1;color:#64ffcc;box-shadow:inset 0 -3px #51e6b2}
-#side{padding:20px 21px 0}
+aside{min-width:0;align-self:stretch;display:flex;flex-direction:column;border-radius:5px;background:var(--paper);box-shadow:var(--shadow)}
+.panels{gap:2px;min-height:50px;background:var(--bg);color:#f0ecff;position:relative;isolation:isolate}
+.panels:after{content:"";position:absolute;inset:100% 0 -18px;background:var(--bg)}
+.panels button{background:var(--purple);border-radius:4px;font-size:15px;height:50px}
+.panels [aria-pressed=true]{color:#63ffdf;font-weight:800;box-shadow:inset 0 -3px #51e6b2}
+#side{padding:24px 23px 0}
+.panels:not([hidden])+#side{margin-top:18px}
 h3{gap:9px;font-size:15px;min-height:24px;margin:18px 0 9px;color:var(--ink)}
 h3:first-child{margin-top:0}
 h3 small,.small,.muted,footer{color:var(--sub);font-size:12px;font-weight:400}
@@ -164,8 +173,8 @@ h3 .link{margin-left:auto}
 .traitList button:hover,.roleList button:enabled:hover,.minimum button:hover,.secondary:hover,.teamItems button:hover,.history button:hover,.savedRow button:first-child:hover,#actions button:enabled:not(.green):hover{background:var(--rollover);border-color:var(--rollover);color:#111}
 .traitList button[aria-pressed=true]:hover:after{color:#111}
 .warning{margin-top:12px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-#actions{padding:18px 21px 20px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#actions .green{grid-column:1/-1;height:54px;font-size:17px}
+#actions{padding:22px 23px 24px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#actions .green{grid-column:1/-1;height:60px;font-size:18px;border-radius:3px}
 #actions .green svg{fill:currentColor}
 #actions button:not(.green){height:39px;background:var(--soft)}
 footer{margin:28px 0 0;padding:18px 0;justify-content:space-between;border-top:1px solid var(--line);flex-wrap:wrap;gap:5px}
@@ -210,7 +219,7 @@ dialog::backdrop{background:#0d0e16a6}
  header nav b{display:none}
  .metric strong{font-size:19px}
  .clubMetric strong{font-size:15px}
- .metric small,.metric>span{font-size:11px}
+ .metric small,.metric>span{font-size:11px;line-height:16px}
  progress{width:55px}
  .modes{height:44px}
  .modes button{font-size:15px}
@@ -222,12 +231,18 @@ dialog::backdrop{background:#0d0e16a6}
  .tools{gap:3px}
 }
 @media(max-width:610px){
- header{height:48px}
+ header{height:48px;padding-left:10px}
  .brand{font-size:17px}
  .brand i{width:17px;height:16px;margin-right:5px}
  #save{padding:0 12px 0 19px;font-size:12px}
  header nav button{width:auto;border:0;font-size:12px;padding:0 6px}
+ #theme{width:47px;font-size:8px;margin-right:3px;height:17px}
+ #theme i{width:19px;height:19px}
+ #theme i:after{width:8px;height:8px}
+ .sample .brand small{display:none}
  header nav button svg,#save svg{display:none}
+ .tools{gap:7px}
+ #library,#save{white-space:nowrap}
  #summary{grid-template-columns:1fr 1fr;gap:12px 0}
  .metric:nth-child(3){border-left:none}
  .metric{gap:2px}
@@ -252,9 +267,12 @@ dialog::backdrop{background:#0d0e16a6}
 
 /* Squad controls */
 .clubMetric strong{display:flex;justify-content:center;align-items:center;overflow:visible;gap:0;font-size:13px}
-.clubMetric button{gap:5px;padding:0 11px;font-weight:500;color:var(--sub);height:26px}
+.clubMetric button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 5px;padding:0 12px;font-size:12px;font-weight:500;color:var(--sub);height:40px}
+.clubMetric button svg{width:26px;height:24px;grid-column:1/-1;justify-self:center;color:#979ca5;stroke-width:2.3}
+.clubMetric button.applied svg{color:#009c48}
+.clubMetric button:hover svg{color:var(--bright)}
 .clubMetric button+button{border-left:1px solid var(--line)}
-.clubMetric button b{font-size:20px;color:var(--ink)}
+.clubMetric button b{font-size:14px;font-weight:700;color:var(--ink)}
 .clubMetric button:hover b{color:#00bd50}
 .colorSummary .muted{margin-top:4px}
 .effect{font-size:13px;color:#00864b;margin-top:4px}
@@ -342,16 +360,13 @@ body.night .effect{color:#56de94}
 .photoGrid button:hover{background:var(--rollover)}
 .photoGrid .portrait{width:56px;height:56px;object-fit:contain}
 .photoGrid .season{position:absolute;left:9px;bottom:9px;width:21px}
+.touchActions{display:none}
 @media(hover:none),(max-width:610px){
- .cardTools{opacity:1;visibility:visible}
- .cardTools .controlGrid>:not(.individual){display:none!important}
- .cardTools .controlGrid{top:-2em;width:5em;display:block;left:4%;transform:none;box-shadow:none}
- .cardTools .individual{width:4.9em;height:3.4em}
- .cardTools .individual .rating{font-size:2.1em}
- .cardTools .trash,.changeSeason{width:4.3em;height:4.3em;top:11.7em}
- .changeSeason{right:-.9em}
- .changeSeason img{width:2.9em}
- .cardTools .trash{left:-.9em}
+ .cardTools{display:none}
+ .touchActions{display:flex;gap:4px;flex-wrap:wrap}
+ .touchActions button{height:32px;border:1px solid #d4d9e6;padding:0 8px;border-radius:3px;color:#171a35}
+ .touchActions button:last-child{color:#b82747}
+ .bioControls{flex-wrap:wrap}
  .gradeOptions.compact{width:116px;grid-template-rows:repeat(8,36px)}
  .gradeOptions.compact .rating{width:58px;height:36px}
  #findGrade{width:62px}
@@ -417,7 +432,9 @@ body.night .effect{color:#56de94}
 .tabContents .effect{color:#00864b}
 .quote{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e1e2ef;color:#676c84}
 @media(max-width:1160px){
- .clubMetric button{padding:0 6px;font-size:12px}
+ .clubMetric button{padding:0 6px;font-size:11px}
+ .metric small{font-size:12px}
+ .panels button{font-size:14px}
  .playerIntro{min-height:250px;padding-right:3%;gap:2%}
  .bioParts>span{padding:0 5px}
  .bioTraits img{width:29px;height:33px}
@@ -430,7 +447,13 @@ body.night .effect{color:#56de94}
  .playerTabs{padding:22px 5%;border-left:0}
  .playerIntro{padding-right:5%;gap:4%}
  .playerIntro .card{font-size:1.73vw}
- .clubMetric button{padding:0 5px;gap:3px;font-size:11px}
+ .clubMetric button{padding:0 5px;gap:3px;font-size:11px;height:auto}
+ .clubMetric button svg{display:none}
+ .modes{border-width:4px}
+ #summary{min-height:0}
+ .metric small{font-size:11px}
+ .panels:after{bottom:-10px}
+ .panels:not([hidden])+#side{margin-top:10px}
  .clubMetric button b{font-size:16px}
 }
 @media(max-width:610px){
@@ -489,6 +512,30 @@ body.night .effect{color:#56de94}
 .sample .controlGrid .photoButton:before{content:"유니폼";font-size:1.1em}
 .sample .controlGrid>:not(.gradeTrigger){color:#10142a}
 .sample .card .portrait{width:6em;right:.4em}
-.sample .traitView .portrait,.sample .plainCard .portrait{right:50%}
+.sample .plainCard .portrait{right:50%}
 .sample .salary{font-family:Arial,sans-serif}
 .sample .rating{font-family:Arial,sans-serif}
+
+.sample .cardName b{font-size:calc(1.14em * var(--squeeze));font-weight:700}
+.sample .cardStats b{font-family:Arial,sans-serif;font-weight:700;font-size:1.47em}
+.sample .cardStats span{font-weight:700}
+.sample .surface{clip-path:polygon(17% 0,83% 0,100% 94%,100% 100%,0 100%,0 94%);border-radius:8px}
+@media(max-width:460px){
+ #library span,#save span{display:none}
+ #library svg,#save svg{display:block;width:19px;height:19px}
+ #library{min-width:42px}
+ #save{padding:0 16px 0 21px}
+ header nav{margin-left:auto;margin-right:6px}
+ .sample .brand small{display:inline-block;margin-left:5px;font-size:8px}
+}
+@media(max-width:380px){
+ .brand{font-size:15px}
+ .traitList button{padding-inline:4px;font-size:11px;gap:3px}
+ .clubMetric button{font-size:10px;padding-inline:3px}
+ .clubMetric button b{font-size:13px}
+ .toolbar>*{font-size:12px}
+}
+@media(min-width:901px){
+ #formation .place:has([data-id="ST"],[data-id="LS"],[data-id="RS"]) .controlGrid{top:-2.8em}
+ .metric small{line-height:18px}
+}

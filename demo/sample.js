@@ -51,8 +51,7 @@
           else if (j===18 || j===25) value+=4;
           stats[key]=value;
         });
-        const ovr=Object.fromEntries([...new Set(positionCodes.map(k=>TeamColors.aliases[k]||k))]
-          .map(k=>[k,TeamColors.overall(stats,k)]));
+        const ovr=Object.fromEntries(positionCodes.map(k=>[k,TeamColors.overall(stats,k)]));
         const feature=i===0||i===1;
         const ability=gold[traits[i]];
         const prices=Object.fromEntries(Array.from({length:13},(_,j)=>[j+1,String((pid*10000+s*1800000)*2**j)]));
@@ -89,7 +88,9 @@
   };
   window.squadMedia={
     example,colors:{SL:['a2fce4','ffffff'],AX:['ffda8b','ffffff']},
-    face:c=>[kit(c)],club:crest,nation:crest,league:crest,
+    face:c=>[kit(c)],club:crest,
+    nation:()=>svg(36,24,'<rect width="36" height="24" fill="white"/><circle cx="18" cy="12" r="8" fill="#dc394e"/><path d="M10 12q4-5 8 0t8 0a8 8 0 0 1-16 0" fill="#124980"/>'),
+    league:()=>svg(36,36,'<circle cx="18" cy="18" r="17" fill="#dee6fd"/><path d="m18 5 13 10-5 14H10L5 15Z" fill="#344677"/>'),
     frame:c=>svg(155,182,`<defs><linearGradient id="f" x2=".75" y2="1"><stop stop-color="#344677"/><stop offset=".55" stop-color="#182242"/><stop offset="1" stop-color="#090e25"/></linearGradient></defs>
       <path d="M78 9 131 24 131 153 78 173 24 153 24 24Z" fill="url(#f)" stroke="${c.season==='SL'?'#7bf0d6':'#ffc466'}" stroke-width="3"/>
       <path d="M24 105 131 30V51L24 126Z M24 131 131 56V65L24 140Z" fill="#768dee" opacity=".35"/>`),

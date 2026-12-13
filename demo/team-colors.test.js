@@ -98,13 +98,20 @@ test('다른 소속과 가상 리그 선수를 단일 팀으로 묶지 않는다
   assert.equal(TC.squad(single,team,1).ratings.LM.ovr,100);
 });
 
-test('로컬 카드가 있으면 내장된 모든 포지션 기준값을 다시 계산한다',
-  {skip:!require('node:fs').existsSync(__dirname+'/players.local.js')},()=>{
+test('데이터에 포함된 모든 카드의 포지션별 기준값을 다시 계산한다',()=>{
     global.window={};
-    require('./players.local.js');
+    if (require('node:fs').existsSync(__dirname+'/players.local.js')) {
+      require('./players.local.js');
+    } else {
+      global.TeamColors=TC;
+      require('./sample.js');
+      delete global.TeamColors;
+    }
     const {cards}=window.squadData;
     delete global.window;
+    assert.ok(cards.length>0);
     for (const card of cards) {
+      assert.ok(Number.isFinite(card.ovr[card.pos]),card.spid+' '+card.pos);
       for (const [pos,ovr] of Object.entries(card.ovr)) {
         assert.equal(TC.overall(card.stats,pos),ovr,card.spid+' '+pos);
       }
