@@ -16,7 +16,7 @@ cd FC-Online-Squad-Maker
 node scripts/build.mjs
 ```
 
-`dist/index.html`을 열면 공개 예제가 실행됩니다. 정적 호스팅에는 `dist/`만 게시합니다. 빌드나 테스트에 npm 패키지 설치가 필요하지 않습니다.
+`dist/index.html`을 열면 공개 예제가 실행됩니다. 정적 호스팅에는 `dist/`만 게시합니다. 빌드나 테스트에 npm 패키지 설치가 필요하지 않습니다. [배포 환경 비교와 설정](DEPLOYMENT.md)에서 호스트별 조건을 확인할 수 있습니다.
 
 ## 윙 두 명 중 한 명은 양발이어야 한다면
 
