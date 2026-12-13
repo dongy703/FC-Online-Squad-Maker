@@ -40,12 +40,41 @@ main{width:min(1280px,94%);margin:50px auto 24px}
 #summary{display:grid;grid-template-columns:20.5fr 19.5fr 17.8fr 42.2fr;text-align:center;padding:28px 0;min-height:152px;border-bottom:1px solid #a2a4aa80;margin-bottom:50px;font-variant-numeric:tabular-nums}
 .metric{display:grid;align-content:space-between;justify-items:center;gap:5px;min-width:0;color:var(--sub)}
 .metric+.metric{border-left:1px dashed #9da1ad60}
-.metric>span{font-size:18px;line-height:24px}
+.metric>span{display:flex;align-items:center;gap:10px;font-size:18px;line-height:24px}
+.metricMore{width:20px;height:20px;position:relative;border:1px solid #9da1ad90;border-radius:3px;background:var(--paper)}
+.metricMore:before,.metricMore:after{position:absolute;content:"";width:10px;height:2px;background:currentColor}
+.metricMore:after{transform:rotate(90deg)}
+.metricMore:is(:hover,[aria-expanded=true]){color:var(--ink);border-color:var(--bright)}
+.metricMore[aria-expanded=true]:after{display:none}
+.choices.metricPanel{width:min(430px,96vw);border-radius:5px;background:var(--paper);box-shadow:0 10px 34px #15132726;color:var(--ink);font-variant-numeric:tabular-nums;scrollbar-width:thin}
+.metricPanel:focus-visible{outline:2px solid var(--green)}
+.metricPanel h2{position:sticky;top:0;z-index:1;line-height:60px;text-align:center;font-size:20px;font-weight:600;background:var(--paper);color:var(--sub);box-shadow:0 2px 9px #13131e12}
+.metricPanel .lineHead,.metricPanel .metricBars>div{color:var(--ink)}
+.metricPanel .fw{--line-color:#f74260}
+.metricPanel .mf{--line-color:#00a859}
+.metricPanel .df{--line-color:#306bff}
+.metricPanel .gk{--line-color:#efa821}
+.metricPanel .sub{--line-color:var(--sub)}
+.metricTotals{padding:25px 7%;background:var(--soft);line-height:25px}
+.metricBars{display:grid;gap:10px;padding:25px 7%;text-align:center}
+.metricBars>div{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:8px;font-size:15px}
+.metricBars b{color:var(--line-color);text-align:left;font-weight:500}
+.metricBars i{height:12px;background:var(--line-color)}
+.metricBars span{min-width:27px;text-align:right}
+.lineHead{display:flex;align-items:center;gap:5px;padding:26px 5% 17px;font-size:15px}
+.lineHead:before{content:"";width:12px;height:12px;background:var(--line-color);flex:none}
+.lineHead b{color:var(--line-color)}
+.lineHead span{border-left:1px solid var(--line);margin-left:5px;padding-left:9px;font-size:13px}
+.lineHead small{margin-left:auto;font-size:13px;color:var(--sub);white-space:nowrap}
+.lineStats{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;text-align:center}
+.lineStats span{padding:11px 0 9px;background:var(--soft);color:var(--sub);font-size:13px}
+.lineStats b{display:block;font-size:22px;color:var(--ink)}
 .metric strong b{font-weight:inherit}
-.metric strong{font:600 30px/1.2 SquadText,Arial,"Malgun Gothic",sans-serif;color:var(--ink);letter-spacing:-.8px;max-width:95%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.metric strong{font:500 30px/1.2 SquadText,Arial,"Malgun Gothic",sans-serif;color:var(--ink);letter-spacing:-.5px;max-width:95%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .clubMetric strong{font-size:20px;align-self:center}
 .metric small{display:flex;gap:10px;align-items:center;font-size:14px;max-width:96%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .clubMetric small{display:block}
+.valueMetric small span+span{border-left:1px solid #9da1ad60;padding-left:10px}
 .payMetric b{color:#00bb51}
 .payMetric b.danger,.warning{color:#f0415d}
 progress{appearance:none;height:10px;width:clamp(78px,11vw,140px);background:var(--line);border:0}
@@ -220,6 +249,13 @@ dialog::backdrop{background:#0d0e16a6}
  .metric strong{font-size:19px}
  .clubMetric strong{font-size:15px}
  .metric small,.metric>span{font-size:11px;line-height:16px}
+ .metric>span{gap:5px}
+ .metricMore{width:22px;height:22px}
+ .valueMetric small{flex-direction:column;gap:0}
+ .valueMetric small span+span{border:0;padding:0}
+ .lineHead{padding:15px 4%;font-size:13px}
+ .lineHead small,.lineHead span,.lineStats span{font-size:11px}
+ .lineStats b{font-size:18px}
  progress{width:55px}
  .modes{height:44px}
  .modes button{font-size:15px}

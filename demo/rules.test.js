@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {candidates,complete} = require('./rules');
+const {candidates,complete,forFormation} = require('./rules');
 
 function card(pid,weak,trait,team='한강') {
   return {pid, weak, gold:[trait], teams:[team], pos:'LW', fit:{LM:90, RM:88, ST:85}};
@@ -79,6 +79,30 @@ test('포메이션에서 사라진 역할은 기존 양발 조건을 적용하�
   const state = make();
   state.rules.톱 = {min:1,traits:['라인 브레이커']};
   assert.ok(complete(state));
+});
+
+test('포메이션을 왕복해도 저장된 양발 조건과 금특은 유지한다',()=>{
+  const state=make(2);
+  const single=state.slots.slice(0,1);
+  const rules=forFormation(state.rules,single);
+  assert.equal(rules.윙.min,1);
+  assert.deepEqual(candidates({...state,slots:single,rules},'LM'),[b]);
+  assert.equal(forFormation(state.rules,[]).윙.min,0);
+  assert.equal(forFormation(state.rules,state.slots).윙.min,2);
+  assert.deepEqual(state.rules.윙.traits,['트릭스터','스피드스터']);
+});
+
+test('일곱 역할은 등록 포지션과 무관하게 역할별 금특 OR와 양발을 함께 적용한다',()=>{
+  const slots=['톱','윙','볼란치','공미','풀백','센터백','골키퍼'].map((role,i)=>({role,id:['ST','LM','LDM','CAM','LB','LCB','GK'][i]}));
+  const traits=['라인 브레이커','스피드스터','커맨더','타이탄','체이서','블로커','GK 빠른 반응'];
+  const rules=Object.fromEntries(slots.map(({role},i)=>[role,{min:1,traits:[traits[i],'트릭스터']}]));
+  const cards=traits.map((name,i)=>card(i+1,5,name));
+  const state={slots,rules,team:'한강',picks:{},cards:[...cards,a,other]};
+  const result=complete(state);
+  slots.forEach(({id},i)=>{
+    assert.deepEqual(candidates(state,id),[cards[i]]);
+    assert.equal(result[id],cards[i]);
+  });
 });
 
 test('선택한 특성 팀컬러의 최소 인원을 급여 조정 후에도 유지한다',()=>{

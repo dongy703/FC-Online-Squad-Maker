@@ -27,12 +27,13 @@ function customPool(id,includeAssigned=false) {
     eligible=Squad.candidates(squad,id);
     if (includeAssigned) {
       const role=activeRole(id);
-      const rule=state.rules[role];
+      const rule=activeRules[role];
       const need=rule.min>slots.filter(s=>s.role===role && s.id!==id && (!player(s.id) || player(s.id).weak===5)).length;
       eligible.push(...cards.filter(c=>taken.has(c.pid) && Squad.matches(c,state.team,rule) && (!need || c.weak===5)));
     }
   }
-  return onlyFeature && state.feature ? eligible.filter(c=>c.colorIds.includes(state.feature)) : eligible;
+  return $('search').open && onlyFeature && state.feature ?
+    eligible.filter(c=>c.colorIds.includes(state.feature)) : eligible;
 }
 
 function searchGrade(g) {
@@ -53,6 +54,7 @@ function openSearch(id) {
 }
 function resetSearch() {
   dismissChoices();
+  onlyFeature=false;
   filters=PlayerFilter.defaults();
   source=0;order='ovr';rankingPosition='ST';
   rowGrades.clear();foldedOpen.clear();
@@ -63,20 +65,22 @@ function resetSearch() {
   basicControls();
   buildSeasons();
   advancedControls();
-  const rule=state.rules[activeRole(picker)];
+  const rule=activeRules[activeRole(picker)];
   searched=Boolean(state.team || rule?.min || rule?.traits.length);
   searchOptions();
   $('query').focus({preventScroll:true});
 }
 function searchOptions() {
   const role=activeRole(picker);
-  const rule=state.rules[role];
+  const rule=activeRules[role];
   const summary=[state.team, state.feature && definitions[state.feature]?.name,
     onlyFeature && state.feature && '대상만',rule?.min && '양발 '+rule.min+'명 이상',rule?.traits.join(' / ')].filter(Boolean);
   const heading=$('customSummary');
   heading.replaceChildren(node('b','',isSub(picker)?'후보':picker+' · '+role),
     node('span','',summary.join(' · ') || '커스텀 조건'));
   heading.title=summary.join(' · ');
+  $('moreFilters').replaceChildren(node('span','',heading.firstChild.textContent+
+    (summary.length?' · '+heading.title:'')),node('b','','상세 검색 조건'));
   $('searchOptions').replaceChildren(conditions(role,true));
   if (summary.length) searched=true;
   results();
@@ -153,7 +157,7 @@ function typeahead(el,lookup,choose) {
   });
   el.addEventListener('blur',hide);
   el.addEventListener('keydown',e=>{
-    if (list.hidden) return;
+    if (list.hidden || e.isComposing) return;
     const options=[...list.children];
     if (e.key==='Escape') {e.preventDefault();hide();}
     else if (e.key==='Enter') {
@@ -161,7 +165,8 @@ function typeahead(el,lookup,choose) {
       hide();
     } else if (e.key==='ArrowDown' || e.key==='ArrowUp') {
       e.preventDefault();
-      current=(current+(e.key==='ArrowDown'?1:-1)+options.length)%options.length;
+      current=current<0 && e.key==='ArrowUp'?options.length-1:
+        (current+(e.key==='ArrowDown'?1:-1)+options.length)%options.length;
       options.forEach((b,i)=>pressed(b,i===current));
       options[current].scrollIntoView({block:'nearest'});
     }
@@ -419,7 +424,9 @@ function results() {
   }
   const groups=PlayerFilter.groupCards(sorted,source!==1 && $('unique').checked);
   if (!groups.length) {
-    empty(source===2 && !subscriptions.size?'구독한 선수가 없습니다.':'검색된 선수가 없습니다.');
+    if (source===2 && !subscriptions.size) empty('구독한 선수가 없습니다.');
+    else if (!list.length && !source) empty('현재 팀컬러와 역할 조건을 만족하는 미배치 선수가 없습니다.');
+    else empty('검색된 선수가 없습니다.');
     return;
   }
   const used=new Set(allIds().filter(player).map(slot=>player(slot).pid));

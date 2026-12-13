@@ -1,5 +1,12 @@
 // A slot has a tactical role. A card's printed position never excludes it.
 const Squad = (() => {
+  function forFormation(rules,slots) {
+    return Object.fromEntries(Object.entries(rules).map(([role,rule])=>{
+      const count=slots.filter(s=>s.role===role).length;
+      return [role,{...rule,min:Math.min(rule.min,count)}];
+    }));
+  }
+
   function matches(card, team, rule) {
     return (!team || card.teams.includes(team)) &&
       (!rule.traits.length || rule.traits.some(t => card.gold.includes(t)));
@@ -128,6 +135,6 @@ const Squad = (() => {
     }
   }
 
-  return {matches, candidates, complete};
+  return {forFormation, matches, candidates, complete};
 })();
 if (typeof module !== 'undefined') module.exports = Squad;

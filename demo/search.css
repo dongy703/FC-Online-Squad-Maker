@@ -193,7 +193,9 @@ body:has(dialog[open]){overflow:hidden}
  #filters.expanded+.matches,#filters:not(.expanded) .filterBody{display:none}
  .matches{flex:1;padding-top:10px}
  .findBar{padding-bottom:8px}
- #moreFilters{display:flex;height:34px;width:100%;margin-top:8px;font-size:13px;background:var(--soft)}
+ #moreFilters{display:flex;height:36px;width:100%;padding:0 10px;margin-top:8px;font-size:12px;background:var(--soft)}
+ #moreFilters span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub);margin-right:auto;font-weight:500}
+ #moreFilters b{flex:none}
  #moreFilters:after{content:'+'}
  #filters.expanded #moreFilters:after{content:'−'}
  #find{height:42px}

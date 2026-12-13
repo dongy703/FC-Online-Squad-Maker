@@ -22,6 +22,25 @@ const defs = {
   10004:grade(10004,4,5)
 };
 
+test('라인별 요약은 실제 배치 위치와 보너스 적용 후 능력치를 사용한다',()=>{
+  const entries=make(11,5,[1]);
+  entries[0].position='LS';
+  entries[1].card.profile={height:181,weight:79};
+  entries[2].card.profile={height:183,weight:81};
+  const {ratings}=TC.squad(defs,entries,5);
+  const [attack,midfield,defense,keeper]=TC.lineAverages(entries,ratings);
+  assert.deepEqual(attack.positions,['LS']);
+  assert.deepEqual(midfield.positions,['LM','CAM','RM','LDM','RDM']);
+  assert.deepEqual(defense.positions,['LB','LCB','RCB','RB']);
+  assert.equal(midfield.height,182);
+  assert.equal(midfield.weight,80);
+  assert.equal(attack.ovr,ratings.LS.ovr);
+  // 기본 100 + 5강 6 + 적응도 4 + 소속 4 + 은빛 물결 3
+  assert.equal(attack.stats.스피드,117);
+  assert.equal(keeper.stats.다이빙,ratings.GK.stats['GK 다이빙']);
+  assert.deepEqual(TC.lineAverages([],{}).map(g=>g.ovr),[0,0,0,0]);
+});
+
 test('소속 단계는 선발의 해당 선수만 센다',()=>{
   for (const [n,lv] of [[2,0],[3,1],[5,1],[6,2],[7,2],[8,3],[10,3],[11,4]]) {
     const group=make(n,1,[1]);

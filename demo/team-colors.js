@@ -140,6 +140,30 @@ const TeamColors = (() => {
     };
   }
 
-  return {labels,aliases,gradeBonus,overall,level,count,evaluate,squad,summary};
+  function lineOf(position) {
+    const base=aliases[position] || position;
+    if (base==='GK') return 'gk';
+    if (['ST','CF','LW'].includes(base)) return 'fw';
+    if (['CAM','LM','CM','CDM'].includes(base)) return 'mf';
+    return 'df';
+  }
+
+  function lineAverages(entries,ratings) {
+    return ['fw','mf','df','gk'].map(line=>{
+      const group=entries.filter(e=>lineOf(e.position)===line);
+      const mean=values=>values.length?Math.floor(values.reduce((a,b)=>a+b,0)/values.length):0;
+      const physical=key=>mean(group.map(e=>e.card.profile?.[key]).filter(Number.isFinite));
+      const values=group.map(e=>ratings[e.position]);
+      const summaries=values.map(v=>summary(v.stats,line==='gk'));
+      const stats={};
+      for (const key of Object.keys(summaries[0] || summary({},line==='gk'))) {
+        stats[key]=mean(summaries.map(s=>s[key]));
+      }
+      return {line,positions:group.map(e=>e.position),height:physical('height'),weight:physical('weight'),
+        ovr:mean(values.map(v=>v.ovr)),stats};
+    });
+  }
+
+  return {labels,aliases,gradeBonus,overall,level,count,evaluate,squad,summary,lineOf,lineAverages};
 })();
 if (typeof module!=='undefined') module.exports=TeamColors;

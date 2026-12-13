@@ -67,10 +67,15 @@ function lineup(shape) {
       if (n===2 && roleOf(id)==='윙') y=27.5;
       if (id==='LB' || id==='RB') x=id==='LB'?12.5:87.5;
       if (shape==='4-2-3-1' && roleOf(id)==='윙') x=id==='LM'?21:79;
+      if (shape==='4-4-2') {
+        // The forward and midfield lines narrow towards the far end of the pitch.
+        x=[[38.5,60.7],[20.3,37.6,62.2,80.4],[13.3,36.3,63.8,86.8]][index][i];
+        y=[[11.8,11.8],[32,36.4,36.4,32.5],[61,62.6,62.6,61]][index][i];
+      }
       slots.push({id,x,y,role:roleOf(id)});
     });
   });
-  return [...slots,{id:'GK',role:'골키퍼',x:50,y:shape.startsWith('4-')?84:88.5}];
+  return [...slots,{id:'GK',role:'골키퍼',x:50,y:shape==='4-4-2'?78:shape.startsWith('4-')?84:88.5}];
 }
 const defaultRules = () => Object.fromEntries(roles.map(r=>[r,{min:0,traits:[]}]));
 function initial(example) {
@@ -91,7 +96,7 @@ function write(key,value) {
 }
 let state=read('current',initial(true)), library=read('squads',[]);
 let slots,selectedRole='윙',tab=0,tactics=false,focus='LM',picker='',undo=[],notice;
-let starters, teamResult;
+let starters, teamResult, activeRules;
 const player = id=>byId.get(state.picks[id]);
 const grade = c=>state.grades[c.spid] ?? state.level;
 const cost = (c,g=grade(c))=>BigInt(c.prices[g] || 0);
@@ -173,10 +178,7 @@ function setup() {
     s.role=state.roleMap[s.id] || s.role;
     if (state.layout[s.id]) [s.x,s.y]=state.layout[s.id];
   }
-  for (const role of roles) {
-    const n=slots.filter(s=>s.role===role).length;
-    if (n) state.rules[role].min=Math.min(state.rules[role].min,n);
-  }
+  activeRules=Squad.forFormation(state.rules,slots);
   for (const id in state.picks) if (!player(id) || !allIds().includes(id)) delete state.picks[id];
   if (!activeRole(focus)) focus=slots[0].id;
   if (!slots.some(s=>s.role===selectedRole)) selectedRole=activeRole(focus);
@@ -256,7 +258,16 @@ function choices(trigger,popup,style) {
   const w=wrapper?.getBoundingClientRect();
   let x=w?w.left+(w.width-popup.offsetWidth)/2:r.left;
   if (style==='color') x=r.right-popup.offsetWidth;
+  if (style==='metric') {
+    const box=trigger.closest('.metric').getBoundingClientRect();
+    popup.style.maxWidth=document.documentElement.clientWidth-10+'px';
+    x=box.left+(box.width-popup.offsetWidth)/2;
+  }
   let y=style==='season'?r.top-popup.offsetHeight-8:w?w.top+57*w.width/130:r.bottom+4;
+  if (style==='metric') {
+    y=r.bottom+16;
+    popup.style.maxHeight=Math.max(220,innerHeight-y-8)+'px';
+  }
   const overflow=y+popup.offsetHeight+10-innerHeight;
   if (w && overflow>0 && style!=='season') {
     const before=window.scrollY;
@@ -264,7 +275,7 @@ function choices(trigger,popup,style) {
     y-=window.scrollY-before;
   }
   if (y+popup.offsetHeight>innerHeight-6 && r.top>popup.offsetHeight+8) y=r.top-popup.offsetHeight-5;
-  popup.style.left=Math.max(5,Math.min(x,innerWidth-popup.offsetWidth-5))+'px';
+  popup.style.left=Math.max(5,Math.min(x,document.documentElement.clientWidth-popup.offsetWidth-5))+'px';
   popup.style.top=Math.max(5,Math.min(y,innerHeight-popup.offsetHeight-5))+'px';
   floating.anchorTop=trigger.getBoundingClientRect().top;
   if (trigger.matches(':focus-visible')) {
@@ -278,7 +289,8 @@ document.addEventListener('keydown',e=>{
   if (!floating) return;
   if (e.key==='Escape') {
     e.preventDefault();e.stopImmediatePropagation();dismissChoices(true);
-  } else if (!floating.popup.classList.contains('colorPicker') && ['ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)) {
+  } else if (!e.isComposing && !e.target.matches('input,textarea') &&
+      !floating.popup.classList.contains('colorPicker') && ['ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)) {
     const buttons=[...floating.popup.querySelectorAll('button')];
     if (!buttons.length) return;
     const next=buttons.indexOf(document.activeElement)+(['ArrowUp','ArrowLeft'].includes(e.key)?-1:1);
@@ -466,11 +478,62 @@ function invalidSlots() {
   for (const {id,role} of slots) {
     const c=player(id);
     if (!c) continue;
-    const rule=state.rules[role];
+    const rule=activeRules[role];
     const possible=slots.filter(s=>s.role===role && (!player(s.id) || player(s.id).weak===5)).length;
     if (!Squad.matches(c,state.team,rule) || (possible<rule.min && c.weak!==5)) bad.add(id);
   }
   return bad;
+}
+function metricBreakdown(trigger,kind) {
+  const panel=node('section','metricPanel');
+  const title={salary:'급여',ovr:'OVR',price:'스쿼드 가치'}[kind];
+  panel.setAttribute('aria-label',title+' 상세');
+  panel.tabIndex=0;
+  panel.append(node('h2','',title));
+  if (kind==='ovr') {
+    const labels={fw:'Attack',mf:'Midfield',df:'Defense',gk:'Goalkeeper'};
+    for (const group of TeamColors.lineAverages(starters,teamResult.ratings)) {
+      const head=node('div','lineHead '+group.line);
+      head.append(node('b','',labels[group.line]),node('strong','',group.ovr),
+        node('span','',group.positions.join(' · ') || '–'),
+        node('small','',group.height && group.weight?group.height+'cm / '+group.weight+'kg':'–'));
+      const stats=node('div','lineStats');
+      for (const [label,n] of Object.entries(group.stats)) {
+        const stat=node('span','',label);
+        stat.append(node('b','',n));
+        stats.append(stat);
+      }
+      panel.append(head,stats);
+    }
+  } else {
+    const salary=kind==='salary';
+    const rows=(salary?onField().map(s=>s.id):allIds().filter(player)).map(id=>{
+      const card=player(id);
+      return {id,card,amount:salary?card.salary:cost(card)};
+    }).sort((a,b)=>Number(b.amount-a.amount));
+    const top=rows[0]?.amount;
+    const totals=node('div','metricTotals');
+    for (const [label,row] of [['최대',rows[0]],['최소',rows.at(-1)]]) {
+      const line=node('div');
+      line.append(node('b','',label+(salary?' 급여':' 가치')+' 선수'),row?
+        '　'+row.id+' '+row.card.name+' ('+fmt(row.amount)+(salary?'':' BP')+')':'　–');
+      totals.append(line);
+    }
+    const list=node('div','metricBars');
+    if (!rows.length) list.append(node('p','muted','선수 '+(salary?'급여':'가치')+' 정보가 없습니다.'));
+    for (const {id,card,amount} of rows) {
+      const row=node('div',isSub(id)?'sub':TeamColors.lineOf(id));
+      const bar=node('i');
+      bar.style.width=(top?100*Number(amount)/Number(top):0)+'%';
+      row.title=card.season+' '+card.name+' · '+amount.toLocaleString('ko-KR')+(salary?'':' BP');
+      row.setAttribute('aria-label',id+' '+row.title);
+      row.append(node('b','',id),bar,node('span','',fmt(amount)+(salary?'':' BP')));
+      list.append(row);
+    }
+    panel.append(totals,list);
+  }
+  choices(trigger,panel,'metric');
+  if (panel.isConnected) panel.focus({preventScroll:true});
 }
 function summary() {
   const starters=onField();
@@ -479,9 +542,16 @@ function summary() {
   const mean=teamResult.average;
   const sum=ids=>ids.reduce((n,id)=>n+(player(id)?cost(player(id)):0n),0n);
   const all=sum(allIds());
-  function metric(label,value,note,cls='') {
+  function metric(label,value,note,cls='',kind) {
     const el=node('div','metric '+cls);
-    el.append(node('span','',label),node('strong','',value),node('small','',note));
+    const heading=node('span','',label);
+    if (kind) {
+      const more=btn('',()=>metricBreakdown(more,kind),'metricMore');
+      more.setAttribute('aria-label',label+' 상세');
+      more.setAttribute('aria-expanded','false');
+      heading.append(more);
+    }
+    el.append(heading,node('strong','',value),node('small','',note));
     return el;
   }
   const team=metric('팀컬러','','','clubMetric');
@@ -496,12 +566,14 @@ function summary() {
     team.querySelector('strong').append(value);
   }
   team.lastChild.textContent=(state.team?state.team+' · ':'')+'선발 '+starters.length+'/11';
-  const pay=metric('급여', '',wages>315?'+ '+(wages-315)+' 초과':Math.round(wages/315*100)+'%','payMetric');
+  const pay=metric('급여', '',wages>315?'+ '+(wages-315)+' 초과':Math.round(wages/315*100)+'%','payMetric','salary');
   pay.querySelector('strong').append(node('b',wages>315?'danger':'',wages),'/315');
   const bar=node('progress');
   bar.max=315;bar.value=wages;pay.lastChild.prepend(bar);
-  const average=metric('OVR(평균)',mean,ratings.length?'최고 '+Math.max(...ratings)+' ▲　최저 '+Math.min(...ratings)+' ▼':'선발 기준');
-  const value=metric('스쿼드 가치(BP)',fmt(all),'선발 '+fmt(sum(starters.map(s=>s.id)))+' BP');
+  const average=metric('OVR(평균)',mean,'최고 '+Math.max(0,...ratings)+' ▲　최저 '+(ratings.length?Math.min(...ratings):0)+' ▼','','ovr');
+  const value=metric('스쿼드 가치(BP)',fmt(all),'','valueMetric','price');
+  value.lastChild.append(node('span','','선발 '+fmt(sum(starters.map(s=>s.id)))+' BP'));
+  if (bench.some(player)) value.lastChild.append(node('span','','후보 '+fmt(sum(bench))+' BP'));
   value.title=all.toLocaleString('ko-KR')+' BP';
   $('summary').replaceChildren(team,pay,average,value);
 }
@@ -737,7 +809,7 @@ function drawPitch() {
 function squadState() {
   const unavailable=new Set(bench.filter(player).map(id=>player(id).pid));
   const picks=Object.fromEntries(onField().map(s=>[s.id,player(s.id)]));
-  return {slots,picks,team:state.team,rules:state.rules,cards:cards.filter(c=>!unavailable.has(c.pid))};
+  return {slots,picks,team:state.team,rules:activeRules,cards:cards.filter(c=>!unavailable.has(c.pid))};
 }
 function autoFill() {
   const next=Squad.complete({...squadState(),salaryCap:315,feature:definitions[state.feature]});
@@ -852,7 +924,11 @@ function teamControl() {
   }
   input.oninput=showTeams;
   input.onkeydown=e=>{
-    if (e.key==='Enter') (items.children[1]||items.firstChild).click();
+    if (e.isComposing) return;
+    if (e.key==='Enter') {
+      e.preventDefault();
+      (input.value.trim()?items.children[1]:items.firstChild)?.click();
+    }
     if (e.key==='Escape') {e.preventDefault();list.hidden=true;trigger.focus();}
   };
   list.hidden=true;
@@ -898,7 +974,7 @@ function conditions(role,search=false) {
   const min=node('div','minimum switch');
   for (let i=0;i<=group.length;i++) {
     const label=!i?'제한 없음':i===group.length?(i===1?'양발 필수':'모두 양발'):'최소 '+i+'명';
-    min.append(pressed(btn(label,()=>change(role+' 양발 · '+label,()=>rule.min=i)),i===rule.min));
+    min.append(pressed(btn(label,()=>change(role+' 양발 · '+label,()=>rule.min=i)),i===activeRules[role].min));
   }
   const list=node('div','traitList');
   for (const name of data.gold) {
@@ -1154,7 +1230,8 @@ function render() {
   Array.from($('modes').children).forEach((el,i)=>pressed(el,!!i===tactics));
   $('shape').textContent=state.shape;
   const gs=new Set(allIds().filter(player).map(id=>grade(player(id))));
-  bindGrade($('grade'),gs.size>1?'':(gs.values().next().value ?? state.level),g=>{
+  const bulkGrade=gs.size===1?gs.values().next().value:(!gs.size && state.level!==1?state.level:'');
+  bindGrade($('grade'),bulkGrade,g=>{
     change('전체 강화 적용',()=>{state.level=g;state.grades={};});
   },'bulk');
   $('view').textContent=views[state.view];
