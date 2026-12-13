@@ -5,7 +5,6 @@ const nations=directory.nations || [];
 const clubs=directory.clubs || [];
 const continents=new Map(nations.map(([id,,region])=>[id,region]));
 const leagueByName=new Map(clubs.map(([,name,id])=>[PlayerFilter.normalize(name),id]));
-const localSeasons=new Map(cards.map(c=>[Math.floor(c.spid/1000000),c.season]));
 PlayerFilter.ranges.price[2]=PlayerFilter.priceLimit(cards);
 const colorsForSearch=Object.values(definitions).filter(d=>d.category!=='enhance' && d.id<90000000)
   .sort((a,b)=>a.name.localeCompare(b.name,'ko'));
@@ -17,6 +16,7 @@ const ownedTraits=[...data.gold,...ordinaryTraits].map(toPair);
 let filters, source, order, rankingPosition, searched;
 const rowGrades=new Map();
 const foldedOpen=new Set();
+const clubOptions=new Map();
 let searchPool;
 
 function customPool(id,includeAssigned=false) {
@@ -181,6 +181,20 @@ function typeahead(el,lookup,choose) {
     }
   });
 }
+function clubsFor(league,history) {
+  const key=league || (history?'past':'current');
+  if (clubOptions.has(key)) return clubOptions.get(key);
+  const names=new Set(clubs.filter(([,,id])=>!league || id===league).map(([,name])=>name));
+  if (!league) {
+    for (const {profile} of cards) {
+      if (profile?.clubteam_kor?.trim()) names.add(profile.clubteam_kor.trim());
+      if (history) for (const [, ,club] of profile?.history || []) if (club?.trim()) names.add(club.trim());
+    }
+  }
+  const items=[...names].sort(collator.compare).map(toPair);
+  clubOptions.set(key,items);
+  return items;
+}
 function basicControls() {
   const f=filters;
   const panel=$('basic');
@@ -209,16 +223,9 @@ function basicControls() {
     if (key==='category') f.color=0;
     basicControls();
   },disabled);
-  const clubNames=clubs.filter(([,,league])=>!f.league || league===f.league).map(([,name])=>name);
-  if (!f.league) {
-    for (const c of cards) {
-      if (c.profile?.clubteam_kor?.trim()) clubNames.push(c.profile.clubteam_kor.trim());
-      if (f.history) for (const [, ,club] of c.profile?.history || []) if (club?.trim()) clubNames.push(club.trim());
-    }
-  }
   const year=new Date().getFullYear();
   right.append(direct,choice('league','리그',leagues),
-    choice('club','클럽',[...new Set(clubNames)].sort(collator.compare).map(toPair)),
+    choice('club','클럽',clubsFor(f.league,f.history)),
     choice('year','전체',Array.from({length:year-1899},(_,i)=>toPair(year-i)),!f.history || !f.club),
     choice('continent','대륙',[...new Set(continents.values())].filter(Boolean).map(toPair)),
     choice('nation','국적',nations.filter(([,,region])=>!f.continent || region===f.continent)),
@@ -425,19 +432,21 @@ function results(keepPage=false) {
   const gradeOf=c=>rowGrades.get(c.spid) ?? listGrades.get(c.spid) ?? (source===1?1:base);
   const env={positions,continents,leagueByName,scores:directory.scores || {},
     term:PlayerFilter.normalize($('query').value)};
-  const rating=c=>c.ovr[c.pos]+TeamColors.gradeBonus[gradeOf(c)];
-  const sorted=source===0?list.filter(c=>{
-    env.grade=gradeOf(c);env.bonus=TeamColors.gradeBonus[env.grade];
-    return PlayerFilter.matches(c,filters,env);
-  }):list;
-  if (source!==1) {
-    sorted.sort((a,b)=>{
-      const bp=()=>Number(cost(b,gradeOf(b))-cost(a,gradeOf(a)));
-      if (order==='expensive') return bp() || rating(b)-rating(a);
-      return rating(b)-rating(a) || bp();
+  let filtered=list;
+  if (!source && PlayerFilter.hasFilters(filters)) {
+    filtered=list.filter(c=>{
+      env.grade=gradeOf(c);env.bonus=TeamColors.gradeBonus[env.grade];
+      return PlayerFilter.matches(c,filters,env);
     });
+  } else if (!source && env.term) {
+    filtered=list.filter(c=>PlayerFilter.matchesName(c,env.term));
   }
-  const groups=PlayerFilter.groupCards(sorted,source!==1 && $('unique').checked);
+  const folded=source!==1 && $('unique').checked;
+  const sort=take=>PlayerFilter.sortCards(filtered,gradeOf,TeamColors.gradeBonus,order,take);
+  const deferred=!folded && source!==1 && limit===40 && filtered.length>1000;
+  const sorted=source===1?filtered:sort(deferred?limit:Infinity);
+  let groups=folded?PlayerFilter.groupCards(sorted,true):sorted;
+  const total=folded?groups.length:filtered.length;
   if (!groups.length) {
     if (source===2 && !subscriptions.size) empty('구독한 선수가 없습니다.');
     else if (!list.length && !source) empty('현재 팀컬러와 역할 조건을 만족하는 미배치 선수가 없습니다.');
@@ -447,7 +456,8 @@ function results(keepPage=false) {
   const used=new Set(allIds().filter(player).map(slot=>player(slot).pid));
   let shown=0;
   function next(count=40) {
-    for (const group of groups.slice(shown,shown+count)) {
+    for (const entry of groups.slice(shown,shown+count)) {
+      const group=folded?entry:[entry];
       const block=node('div','resultGroup');
       const first=group[0];
       const children=node('div','otherClasses');
@@ -478,8 +488,11 @@ function results(keepPage=false) {
       container.append(block);
     }
     shown+=count;
-    if (shown<groups.length) {
-      const more=btn('선수 더 보기',()=>{more.remove();next();},'secondary');
+    if (shown<total) {
+      const more=btn('선수 더 보기',()=>{
+        if (groups.length<total) groups=sort(Infinity);
+        more.remove();next();
+      },'secondary');
       container.append(more);
     }
   }
@@ -585,7 +598,7 @@ $('query').oninput=()=>{source=0;runSearch();};
 typeahead($('query'),term=>{
   const names=new Set();
   for (const card of customPool(picker)) {
-    if (PlayerFilter.normalize(card.name).includes(term)) names.add(card.name);
+    if (card.searchName.includes(term)) names.add(card.name);
     if (names.size===24) break;
   }
   return [...names].map(n=>['',n,n]);

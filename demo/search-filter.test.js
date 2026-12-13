@@ -103,3 +103,35 @@ test('동일 선수 접기는 이름이 같은 다른 선수를 구분하고 정
   assert.deepEqual(filter.groupCards([card,other,another],true),[[card,another],[other]]);
   assert.equal(filter.groupCards([card,other,another],false).length,3);
 });
+
+test('첫 40장은 전체 정렬과 순서가 같고 큰 가격과 동점도 정확하게 처리한다',()=>{
+  const cards=Array.from({length:1500},(_,i)=>({
+    pos:'ST',ovr:{ST:100+i%7},grade:i%2+1,spid:i,
+    prices:{1:String(9007199254740992n+BigInt(i%11)),2:String(i%5)}
+  }));
+  const bonus=[0,0,2];
+  for (const order of ['ovr','expensive']) {
+    const price=c=>BigInt(c.prices[c.grade]);
+    const rating=c=>c.ovr.ST+bonus[c.grade];
+    const expected=cards.slice().sort((a,b)=>{
+      const bp=Number(price(b)-price(a)),ovr=rating(b)-rating(a);
+      return order==='ovr'?ovr||bp:bp||ovr;
+    });
+    for (const limit of [40,Infinity]) {
+      const result=filter.sortCards(cards,c=>c.grade,bonus,order,limit);
+      assert.deepEqual(result,expected.slice(0,limit));
+    }
+  }
+  assert.equal(cards[0].spid,0);
+});
+
+test('검색 생략은 적용할 일반 조건이 하나도 없을 때만 허용한다',()=>{
+  const f=filter.defaults();
+  assert.equal(filter.hasFilters(f),false);
+  for (const change of [s=>s.weak=5,s=>s.abilities[2].name='속력',s=>s.positions.add('CF'),
+    s=>s.limits.price[0]=1,s=>s.traits[1]='트릭스터',s=>s.seasons.add('AX'),s=>s.special=true]) {
+    const active=filter.defaults();
+    change(active);
+    assert.equal(filter.hasFilters(active),true);
+  }
+});

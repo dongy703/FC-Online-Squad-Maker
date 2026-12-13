@@ -2,14 +2,15 @@
 const PlayerFilter = (() => {
   const normalize = value => String(value ?? '').toLowerCase().replace(/[\s.·-]/g,'');
   function matchesName(card,term) {
-    const name=normalize(card.name),season=normalize(card.season);
+    const name=card.searchName ?? normalize(card.name),season=card.searchSeason ?? normalize(card.season);
     return (name+season).includes(term) || (season+name).includes(term);
   }
   function priceLimit(cards) {
     let max=ranges.price[2];
     // The filter is in thousands of BP. Round up to the next 100 billion.
     for (const c of cards) {
-      for (const bp of Object.values(c.prices)) {
+      for (let g=1;g<=13;g++) {
+        const bp=c.prices[g];
         if (+bp>max*1000) max=Math.ceil(+bp/100_000_000_000)*100_000_000;
       }
     }
@@ -43,6 +44,12 @@ const PlayerFilter = (() => {
     return value>=lo && (value<=hi || (key==='price' && hi===ranges.price[2]));
   }
   const skill=(p,g)=>Math.min(6,(p?.skillmoves??0)+1+Number(g>=5)+Number(g>=8)+Number(g>=13));
+  function hasFilters(f) {
+    return Boolean(f.league || f.club || f.continent || f.nation || f.color || f.foot || f.weak ||
+      f.body || f.special || f.rep || f.stars || f.seasons.size || f.positions.size ||
+      f.traits.some(Boolean) || f.abilities.some(a=>a.name) ||
+      Object.entries(f.limits).some(([key,[lo,hi]])=>lo!==ranges[key][1] || hi!==ranges[key][2]));
+  }
   function matches(c,f,env) {
     const p=c.profile;
     if (env.term && !matchesName(c,env.term)) return false;
@@ -74,6 +81,34 @@ const PlayerFilter = (() => {
     }
     return rows;
   }
-  return {normalize,matchesName,priceLimit,groups,ranges,defaults,matches,skill,groupCards};
+  function sortCards(cards,gradeOf,bonuses,order,limit=Infinity) {
+    // Compute grade and exact price once per result instead of per comparison.
+    const byPrice=(a,b)=>a.price===b.price?0:(a.price>b.price?-1:1);
+    const compare=order==='expensive'?(a,b)=>byPrice(a,b) || b.ovr-a.ovr:
+      (a,b)=>b.ovr-a.ovr || byPrice(a,b);
+    const rows=[];
+    for (const card of cards) {
+      const grade=gradeOf(card);
+      const ovr=card.ovr[card.pos]+bonuses[grade];
+      const last=rows.length===limit?rows[limit-1]:null;
+      if (last && order!=='expensive' && ovr<last.ovr) continue;
+      const row={card,ovr,price:BigInt(card.prices[grade] || 0)};
+      if (!last) {
+        rows.push(row);
+        if (rows.length===limit) rows.sort(compare);
+      } else if (compare(row,last)<0) {
+        // Insert after existing ties to preserve the full sort's stable order.
+        let i=limit-1;
+        while (i>0 && compare(row,rows[i-1])<0) {
+          rows[i]=rows[i-1];
+          i--;
+        }
+        rows[i]=row;
+      }
+    }
+    if (rows.length<limit) rows.sort(compare);
+    return rows.map(row=>row.card);
+  }
+  return {normalize,matchesName,priceLimit,groups,ranges,defaults,matches,hasFilters,skill,groupCards,sortCards};
 })();
 if (typeof module!=='undefined') module.exports=PlayerFilter;

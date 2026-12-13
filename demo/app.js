@@ -2,7 +2,9 @@
 const $ = id => document.getElementById(id);
 const data = window.squadData || {cards:[],teams:{},gold:[]};
 const {cards} = data;
-const byId = new Map(cards.map(c=>[c.spid,c]));
+const byId = new Map();
+const localSeasons=new Map();
+const traits=new Set();
 const roles = ['톱','윙','볼란치','공미','풀백','센터백','골키퍼'];
 const {aliases}=TeamColors;
 const {salaryCap}=Squad;
@@ -31,10 +33,13 @@ const affiliations=Object.values(definitions).filter(d=>d.category==='affiliatio
 const teams=affiliations.map(d=>d.name).sort((a,b)=>a.localeCompare(b,'ko'));
 const colorName={affiliation:'소속',enhance:'강화',feature:'특성'};
 for (const c of cards) {
+  byId.set(c.spid,c);
+  localSeasons.set(Math.floor(c.spid/1000000),c.season);
+  for (const name of c.traits || []) traits.add(name);
   c.colorIds = c.teams;
   c.teams = c.colorIds.map(id=>data.teams[id]);
-  c.fit = {...c.ovr};
-  for (const [pos,base] of Object.entries(aliases)) c.fit[pos] = c.ovr[base];
+  c.searchName=PlayerFilter.normalize(c.name);
+  c.searchSeason=PlayerFilter.normalize(c.season);
 }
 function roleOf(id) {
   if (['LM','RM','LW','RW','LAM','RAM'].includes(id)) return '윙';
@@ -824,7 +829,8 @@ function drawPitch() {
 function squadState() {
   const unavailable=new Set(bench.filter(player).map(id=>player(id).pid));
   const picks=Object.fromEntries(onField().map(s=>[s.id,player(s.id)]));
-  return {slots,picks,team:state.team,rules:activeRules,cards:cards.filter(c=>!unavailable.has(c.pid))};
+  return {slots,picks,team:state.team,rules:activeRules,
+    cards:unavailable.size?cards.filter(c=>!unavailable.has(c.pid)):cards};
 }
 function autoFill() {
   if (lineCost()>salaryCap) return notify('직접 배치한 선수의 급여가 '+salaryCap+'을 초과했습니다.');
@@ -1109,7 +1115,7 @@ function put(c,g) {
   });
 }
 
-const ordinaryTraits=[...new Set(cards.flatMap(c=>c.traits||[]))].filter(t=>!data.gold.includes(t));
+const ordinaryTraits=[...traits].filter(t=>!data.gold.includes(t));
 function traitImage(trait) {
   const icon=data.gold.includes(trait)?goldIcon(trait):
     img(media.trait(trait),'traitIcon');

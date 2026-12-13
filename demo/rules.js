@@ -19,8 +19,9 @@ const Squad = (() => {
     const taken = new Set(Object.entries(picks).filter(([id]) => id !== target)
       .map(([, c]) => c.pid));
     const pool = cards.filter(c => !taken.has(c.pid) && matches(c, team, rule));
-    const dual = new Set(pool.filter(c => c.weak === 5).map(c => c.pid));
     const needed = rule.min - others.filter(s => picks[s.id]?.weak === 5).length;
+    if (needed<=0) return pool;
+    const dual = new Set(pool.filter(c => c.weak === 5).map(c => c.pid));
     const vacant = others.filter(s => !picks[s.id]).length;
     // Another class of this same person cannot fill the second wing.
     return pool.filter(c => needed - Number(c.weak === 5) <=
@@ -30,6 +31,8 @@ const Squad = (() => {
   // The cap is shared by the roster, the progress bar and automatic selection.
   const salaryCap=315;
   const beamWidth=256;
+  const exhaustiveLimit=2048;
+  const pairWidth=8;
   const wage=c=>c.salary ?? 0;
 
   // Fallback for tight budgets. For feasibility, field slots of a role are
@@ -77,7 +80,7 @@ const Squad = (() => {
   function complete(state) {
     const {slots,picks,cards,team,rules,feature}=state;
     const cap=state.salaryCap ?? salaryCap;
-    const rating=state.rating || ((c,id)=>c.fit[id] ?? 0);
+    const rating=state.rating || ((c,id)=>c.fit?.[id] ?? c.ovr?.[id] ?? 0);
     const hasFeature=c=>Number(!!feature && c.colorIds.includes(feature.id));
     const fixed=new Set();
     let budget=cap, need=feature?.minimums[1] ?? 0;
@@ -91,7 +94,8 @@ const Squad = (() => {
     }
     const n=slots.length-fixed.size;
     if (budget<0 || need>n) return null;
-    const available=cards.filter(c=>!fixed.has(c.pid) && wage(c)<=budget && (!team || c.teams.includes(team)));
+    const available=cards.filter(c=>!fixed.has(c.pid) && wage(c)<=budget && (!team || c.teams.includes(team))
+      && (need<n || hasFeature(c)));
     const groups=[];
     for (const [role,rule] of Object.entries(rules)) {
       const group=slots.filter(s=>s.role===role);
@@ -110,9 +114,10 @@ const Squad = (() => {
     const keeperFirst=g=>Number(g.free.some(s=>s.id==='GK'));
     groups.sort((a,b)=>keeperFirst(b)-keeperFirst(a) || a.pool.length-b.pool.length);
     const tasks=[];
+    const exhaustive=groups.reduce((size,g)=>size*g.pool.length**g.free.length,1)<=exhaustiveLimit;
     for (const {free,min,pool} of groups) {
       free.sort((a,b)=>Number(b.id==='GK')-Number(a.id==='GK'));
-      free.forEach(({id},index)=>{
+      free.forEach(({id,role},index)=>{
         const bins=new Map();
         for (const card of pool) {
           if (id==='GK' && card.pos!=='GK') continue;
@@ -127,7 +132,11 @@ const Squad = (() => {
           best.push(bin[0]);
           // With a few gaps left, keep alternate seasons too. They may
           // activate a color for players already in the squad.
-          if (state.evaluate && (n===1 || (n<=3 && bin.length<=32))) {
+          if (exhaustive || (state.evaluate && n<=3 && bin.length<=32)) {
+            options.push(...bin);
+            continue;
+          }
+          if (state.evaluate && n===1) {
             options.push(...bin.slice(0,beamWidth));
             continue;
           }
@@ -139,11 +148,40 @@ const Squad = (() => {
             if (seen.size===n) break;
           }
         }
-        tasks.push({id,pool:options,best,min,reserve:index<min,left:free.length-index-1,memo:new Map()});
+        tasks.push({id,role,pool:options,best,min,reserve:index<min,left:free.length-index-1,memo:new Map()});
       });
     }
     if (tasks.length!==n) return null;
 
+    let best=null, bestValue=-Infinity, bestSalary=Infinity;
+    function consider(selected,cost) {
+      if (cost>cap) return;
+      const value=state.evaluate?state.evaluate(selected):
+        slots.reduce((sum,{id})=>sum+rating(selected[id],id),0);
+      if (value>bestValue || (value===bestValue && cost<bestSalary)) {
+        best={...selected};bestValue=value;bestSalary=cost;
+      }
+    }
+    // Small searches (often the last few slots) can include every season
+    // and every team-color interaction without pruning.
+    if (exhaustive) {
+      const selected={...picks};
+      function visit(i,money,features,dual) {
+        if (features>n-i) return;
+        if (i===n) return consider(selected,cap-money);
+        const task=tasks[i];
+        for (const o of task.pool) {
+          if (o.cost>money || dual-o.dual>task.left || fixed.has(o.card.pid)) continue;
+          fixed.add(o.card.pid);
+          selected[task.id]=o.card;
+          visit(i+1,money-o.cost,Math.max(0,features-o.bonus),
+            task.left?Math.max(0,dual-o.dual):tasks[i+1]?.min);
+          fixed.delete(o.card.pid);
+        }
+      }
+      visit(0,budget,need,tasks[0].min);
+      return best;
+    }
     // Multiple-choice knapsack ignoring duplicate identities gives an optimistic
     // bound for each remaining salary and both quotas. Enforce identities below.
     function bound(i,money,featureLeft,dualLeft) {
@@ -213,19 +251,51 @@ const Squad = (() => {
         fallback=cheapest(tasks,need,budget);
       }
       if (!fallback) return null;
-      beam=[{lineup:fallback.map(o=>o.card),total:fallback.reduce((s,o)=>s+o.score,manual)}];
+      beam=[{lineup:fallback.map(o=>o.card)}];
     }
-    let best=null, bestValue=-Infinity, bestSalary=Infinity;
-    for (const {lineup,total} of beam) {
+    for (const {lineup} of beam) {
       const selected={...picks};
       let cost=cap-budget;
       for (const [i,c] of lineup.entries()) {
         selected[tasks[i].id]=c;
         cost+=wage(c);
       }
-      const value=state.evaluate?state.evaluate(selected):total;
-      if (cost<=cap && (value>bestValue || (value===bestValue && cost<bestSalary))) {
-        best=selected;bestValue=value;bestSalary=cost;
+      consider(selected,cost);
+    }
+
+    // Rebalance salary between two automatic slots at a time. Retain the
+    // other nine selections and compare full, bonus-adjusted lineups.
+    for (let i=0;i<n-1;i++) for (let j=i+1;j<n;j++) {
+      const a=tasks[i], b=tasks[j];
+      const other=slots.filter(s=>s.id!==a.id && s.id!==b.id);
+      const used=new Set(other.map(s=>best[s.id].pid));
+      const paid=bestSalary-wage(best[a.id])-wage(best[b.id]);
+      const missing=feature?feature.minimums[1]-other.filter(s=>hasFeature(best[s.id])).length:0;
+      const dualNeed=role=>rules[role].min-other.filter(s=>s.role===role && best[s.id].weak===5).length;
+      const left=dualNeed(a.role),right=dualNeed(b.role);
+      const pool=t=>t.pool.filter(o=>o.cost<=cap-paid && !used.has(o.card.pid));
+      const second=pool(b);
+      const pairs=[];
+      const splits=new Map();
+      for (const x of pool(a)) for (const y of second) {
+        if (x.card.pid===y.card.pid || paid+x.cost+y.cost>cap) continue;
+        if (x.bonus+y.bonus<missing) continue;
+        if (a.role===b.role?x.dual+y.dual<left:x.dual<left || y.dual<right) continue;
+        const score=x.score+y.score;
+        // Retain alternate salary splits even when the first few pairs
+        // all have identical wages and would crowd them out.
+        const key=x.cost*(cap+1)+y.cost;
+        if (!splits.has(key) || splits.get(key).score<score) splits.set(key,{x,y,score});
+        if (pairs.length===pairWidth && score<=pairs.at(-1).score) continue;
+        pairs.push({x,y,score});
+        pairs.sort((p,q)=>q.score-p.score);
+        if (pairs.length>pairWidth) pairs.pop();
+      }
+      const tried=new Set(pairs.map(({x,y})=>x.cost*(cap+1)+y.cost));
+      const alternatives=[...splits].filter(([k])=>!tried.has(k)).map(([,pair])=>pair);
+      pairs.push(...alternatives.sort((a,b)=>b.score-a.score).slice(0,pairWidth));
+      for (const {x,y} of pairs) {
+        consider({...best,[a.id]:x.card,[b.id]:y.card},paid+x.cost+y.cost);
       }
     }
     return best;

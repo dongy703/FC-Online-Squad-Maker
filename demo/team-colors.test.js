@@ -59,6 +59,22 @@ test('자동완성은 표시되는 필드 평균을 우선하고 동률일 때 G
   assert.ok(rank(1430,130)>rank(1429,120));
 });
 
+test('자동완성 점수와 화면의 팀컬러 적용 OVR은 혼합 강화와 특성 우선순위에서도 일치한다',()=>{
+  const entries=make(11,1,[1,2,3]);
+  const slots=positions.map(id=>({id}));
+  for (const {card,position} of entries) {
+    card.grade=[3,5,8,11,13][positions.indexOf(position)%5];
+    card.stats={...stats,속력:116,가속력:115,'골 결정력':113,크로스:119};
+  }
+  const picks=Object.fromEntries(entries.map(e=>[e.position,e.card]));
+  for (const preferred of [0,2,3]) {
+    const scoring=TC.scoring(defs,slots,c=>c.grade,5,defs[1],defs[preferred]);
+    const actual=TC.squad(defs,entries.map(e=>({...e,grade:e.card.grade})),5,preferred);
+    const sum=Object.values(actual.ratings).reduce((n,v)=>n+v.ovr,0);
+    assert.equal(scoring.evaluate(picks),scoring.rank(sum,actual.ratings.GK.ovr));
+  }
+});
+
 test('같은 급여라도 기존 선수까지 강화 팀컬러가 발동하는 조합을 선택한다',()=>{
   const {complete}=require('./rules');
   const slots=positions.slice(0,5).map(id=>({id,role:'공통'}));

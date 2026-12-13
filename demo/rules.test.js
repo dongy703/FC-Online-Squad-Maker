@@ -191,3 +191,29 @@ test('상위 조합이 모두 톱과 중복돼도 최소 급여 배치를 복구
   assert.equal(new Set(Object.values(result).map(c=>c.pid)).size,6);
   assert.ok(Object.values(result).reduce((sum,c)=>sum+c.salary,0)<=60);
 });
+
+test('작은 조합에서는 예상 순위 256위 밖의 팀컬러 역전도 반영한다',()=>{
+  const state=make(0,{RM:a});
+  state.cards=Array.from({length:300},(_,i)=>({
+    ...b,spid:10+i,pid:10+i,salary:20,fit:{LM:i===299?109:110}
+  }));
+  state.evaluate=p=>p.LM.fit.LM+(p.LM.spid===309?4:0);
+  const result=complete(state);
+  assert.equal(result.LM.spid,309);
+  assert.equal(result.RM,a);
+});
+
+test('큰 조합에서는 두 자리의 급여를 다시 나눠 보너스가 높은 조합을 찾는다',()=>{
+  const slots=['A','B','C','D','E'].map(id=>({id,role:id}));
+  const rules=Object.fromEntries(slots.map(({id})=>[id,{min:0,traits:[id]}]));
+  const cards=slots.flatMap(({id},i)=>Array.from({length:5},(_,j)=>{
+    const salary=i===0 && j===1?31:i===1 && j===4?29:30;
+    const score=i===0 && j>0?99:i===1 && j===4?99:100;
+    return {...card(i*5+j+1,5,id),salary,fit:{[id]:score}};
+  }));
+  const evaluate=p=>slots.reduce((v,{id})=>v+p[id].fit[id],0)+(p.A.pid===2?4:0);
+  const picks=complete({slots,picks:{},rules,cards,evaluate,salaryCap:150});
+  assert.equal(picks.A.pid,2);
+  assert.equal(picks.B.pid,10);
+  assert.equal(evaluate(picks),502);
+});
