@@ -1,0 +1,37 @@
+# Local data, collectors and tooling are private to this checkout.
+/.tools/
+/data/
+/players.py
+/collect_all.py
+/requirements.txt
+/test_players.py
+/test_collect_all.py
+/수집 관리.cmd
+*.local.*
+*.local.js.tmp
+*.sqlite*
+*.db
+*.log
+*.har
+*.tmp
+*.bak
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+*.pem
+*.key
+
+# Local builds and editor state
+node_modules/
+dist/
+.vercel/
+.wrangler/
+.playwright/
+test-results/
+coverage/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

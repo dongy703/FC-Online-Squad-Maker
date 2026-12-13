@@ -1,0 +1,145 @@
+'use strict';
+const TeamColors = (() => {
+  const labels = {
+    sprintspeed:'속력', acceleration:'가속력', finishing:'골 결정력', shotpower:'슛 파워',
+    longshots:'중거리 슛', positioning:'위치 선정', volleys:'발리슛', penalties:'페널티 킥',
+    shortpassing:'짧은 패스', vision:'시야', crossing:'크로스', longpassing:'긴 패스',
+    freekickaccuracy:'프리킥', curve:'커브', dribbling:'드리블', ballcontrol:'볼 컨트롤',
+    agility:'민첩성', balance:'밸런스', reactions:'반응 속도', marking:'대인 수비',
+    standingtackle:'태클', interceptions:'가로채기', headingaccuracy:'헤더', slidingtackle:'슬라이딩 태클',
+    strength:'몸싸움', stamina:'스태미너', aggression:'적극성', jumping:'점프', composure:'침착성',
+    gkdiving:'GK 다이빙', gkhandling:'GK 핸들링', gkkicking:'GK 킥',
+    gkreflexes:'GK 반응속도', gkpositioning:'GK 위치 선정'
+  };
+
+  // Percentage weights inferred from 2,179 pairs of base stats and positional OVR.
+  // Preserve the fractional part until all individual stat bonuses have been applied.
+  const weights = {
+    ST: {sprintspeed:5, acceleration:4, finishing:18, shotpower:10, longshots:3, positioning:13, volleys:2, shortpassing:5, dribbling:7, ballcontrol:10, reactions:8, headingaccuracy:10, strength:5},
+    LW: {sprintspeed:6, acceleration:7, finishing:10, longshots:4, positioning:9, shortpassing:9, vision:6, crossing:9, dribbling:16, ballcontrol:14, agility:3, reactions:7},
+    CF: {sprintspeed:5, acceleration:5, finishing:11, shotpower:5, longshots:4, positioning:13, shortpassing:9, vision:8, dribbling:14, ballcontrol:15, reactions:9, headingaccuracy:2},
+    CAM: {sprintspeed:3, acceleration:4, finishing:7, longshots:5, positioning:9, shortpassing:16, vision:14, longpassing:4, dribbling:13, ballcontrol:15, agility:3, reactions:7},
+    LM: {sprintspeed:6, acceleration:7, finishing:6, positioning:8, shortpassing:11, vision:7, crossing:10, longpassing:5, dribbling:15, ballcontrol:13, reactions:7, stamina:5},
+    CM: {finishing:2, longshots:4, positioning:6, shortpassing:17, vision:13, longpassing:13, dribbling:7, ballcontrol:14, reactions:8, standingtackle:5, interceptions:5, stamina:6},
+    CDM: {shortpassing:14, vision:4, longpassing:10, ballcontrol:10, reactions:7, marking:9, standingtackle:12, interceptions:14, slidingtackle:5, strength:4, stamina:6, aggression:5},
+    LWB: {sprintspeed:6, acceleration:4, shortpassing:10, crossing:12, dribbling:4, ballcontrol:8, reactions:8, marking:7, standingtackle:8, interceptions:12, slidingtackle:11, stamina:10},
+    CB: {sprintspeed:2, shortpassing:5, ballcontrol:4, reactions:5, marking:14, standingtackle:17, interceptions:13, headingaccuracy:10, slidingtackle:10, strength:10, aggression:7, jumping:3},
+    LB: {sprintspeed:7, acceleration:5, shortpassing:7, crossing:9, ballcontrol:7, reactions:8, marking:8, standingtackle:11, interceptions:12, headingaccuracy:4, slidingtackle:14, stamina:8},
+    SW: {shortpassing:5, ballcontrol:5, reactions:5, marking:15, standingtackle:15, interceptions:8, headingaccuracy:10, slidingtackle:15, strength:10, aggression:8, jumping:4},
+    GK: {reactions:11, gkdiving:21, gkhandling:21, gkkicking:5, gkreflexes:21, gkpositioning:21}
+  };
+  const aliases = {LS:'ST', RS:'ST', LF:'CF', RF:'CF', RW:'LW', RM:'LM', RAM:'CAM', LAM:'CAM',
+    LCM:'CM', RCM:'CM', RDM:'CDM', LDM:'CDM', RCB:'CB', LCB:'CB', RB:'LB', RWB:'LWB'};
+  const gradeBonus = [-3,0,1,2,4,6,8,11,15,17,19,21,24,27];
+  const thresholds = [[10003,3],[10002,5],[10001,8],[10004,11]];
+
+  function overall(stats,position) {
+    const factors = weights[aliases[position] || position];
+    let total = 0;
+    for (const key in factors) total += stats[labels[key]]*factors[key];
+    return Math.floor(total/100);
+  }
+
+  function groups(card,grade) {
+    const ids = [...card.colorIds];
+    for (const [id,min] of thresholds) if (grade>=min) ids.push(id);
+    return ids;
+  }
+
+  // A single-team or single-nation color requires the same underlying club or nation.
+  function key(id,card) {
+    if (id===90000000) return card.club && card.league!==2028 ? 'club:'+card.club : null;
+    if (id===91000000) return card.nation ? 'nation:'+card.nation : null;
+    return id;
+  }
+
+  function count(entries) {
+    const counts = new Map();
+    for (const {card,grade} of entries) {
+      for (const id of groups(card,grade)) {
+        const k=key(id,card);
+        if (k!==null) counts.set(k,(counts.get(k)||0)+1);
+      }
+      // Equal +4 gold/platinum effects can carry different display names.
+      if (grade>=8 && !counts.has('firstGold')) counts.set('firstGold',grade);
+    }
+    return counts;
+  }
+
+  function level(def,n) {
+    let lv=0;
+    for (const [stage,min] of Object.entries(def.minimums)) {
+      if (n>=min) lv=Math.max(lv,Number(stage));
+    }
+    return lv;
+  }
+
+  function evaluate(defs,counts,entry,adapt,preferred=0,preview=false) {
+    const {card,grade,position} = entry;
+    const factors=weights[aliases[position] || position];
+    const chosen={};
+    if (counts) {
+      for (const id of groups(card,grade)) {
+        const def=defs[id], k=key(id,card);
+        if (!def || k===null) continue;
+        const n=(counts.get(k)||0)+Number(preview);
+        const lv=level(def,n);
+        if (!lv) continue;
+        const effects=def.boosts[lv];
+        const score=effects.reduce((v,b)=>v+b.value*(b.type==='ovr'?100:(factors[b.type]||0)),0);
+        const rank=score+(def.category==='feature' && id===preferred ? 10000 : 0);
+        const prev=chosen[def.category];
+        const platinumTie=id===10004 && prev?.id===10001 && counts.get('firstGold')<11;
+        if (!prev || rank>prev.rank || (rank===prev.rank && (id<prev.id || platinumTie))) {
+          chosen[def.category]={id,name:def.name,lv,n,rank,effects};
+        }
+      }
+    }
+    const delta={};
+    let uniform=gradeBonus[grade]+adapt-1;
+    for (const color of Object.values(chosen)) {
+      for (const effect of color.effects) {
+        if (effect.type==='ovr') uniform+=effect.value;
+        else delta[effect.type]=(delta[effect.type]||0)+effect.value;
+      }
+    }
+    const stats={};
+    for (const stat in labels) {
+      const name=labels[stat];
+      stats[name]=card.stats[name]+uniform+(delta[stat]||0);
+    }
+    return {stats,chosen,ovr:overall(stats,position)};
+  }
+
+  function squad(defs,entries,adapt,preferred=0) {
+    const counts=count(entries);
+    const ratings={};
+    let total=0,players=0;
+    for (const entry of entries) {
+      const value=evaluate(defs,counts,entry,adapt,preferred);
+      ratings[entry.position]=value;
+      if (entry.position!=='GK') {total+=value.ovr;players++;}
+    }
+    return {counts,ratings,average:players?Math.floor(total/players):0};
+  }
+
+  function summary(stats,keeper) {
+    const mix = (...parts)=>Math.trunc(parts.reduce((sum,[key,w])=>sum+stats[labels[key]]*w,0));
+    if (keeper) return {
+      다이빙:stats['GK 다이빙'], 핸들링:stats['GK 핸들링'], 킥:stats['GK 킥'],
+      반응속도:stats['GK 반응속도'], 스피드:mix(['sprintspeed',.6],['acceleration',.4]),
+      위치선정:stats['GK 위치 선정']
+    };
+    return {
+      스피드:mix(['sprintspeed',.55],['acceleration',.45]),
+      슛:mix(['finishing',.45],['shotpower',.2],['longshots',.2],['positioning',.05],['volleys',.05],['penalties',.05]),
+      패스:mix(['shortpassing',.35],['vision',.2],['crossing',.2],['longpassing',.15],['freekickaccuracy',.05],['curve',.05]),
+      드리블:mix(['dribbling',.5],['ballcontrol',.3],['agility',.1],['balance',.05],['reactions',.05]),
+      수비:mix(['marking',.3],['standingtackle',.3],['interceptions',.2],['headingaccuracy',.1],['slidingtackle',.1]),
+      피지컬:mix(['strength',.5],['stamina',.25],['aggression',.2],['jumping',.05])
+    };
+  }
+
+  return {labels,aliases,gradeBonus,overall,level,count,evaluate,squad,summary};
+})();
+if (typeof module!=='undefined') module.exports=TeamColors;

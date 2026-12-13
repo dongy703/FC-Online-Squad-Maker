@@ -1,0 +1,112 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const TC = require('./team-colors');
+const stats = Object.fromEntries(Object.values(TC.labels).map(name=>[name,100]));
+const positions = ['ST','LM','CAM','RM','LDM','RDM','LB','LCB','RCB','RB','GK'];
+const make = (n,g=1,ids=[]) => positions.slice(0,n).map(position=>({
+  position,grade:g,card:{stats,colorIds:ids}
+}));
+const effect = (type,value) => ({type,value});
+const color = (id,category,minimums,boosts)=>({id,category,minimums,boosts});
+const grade = (id,first,second) => color(id,'enhance',{1:5,2:8},
+  {1:[effect('ovr',first)],2:[effect('ovr',second)]});
+const defs = {
+  1:color(1,'affiliation',{1:3,2:6,3:8,4:11},{
+    1:[effect('ovr',1)],2:[effect('ovr',3)],3:[effect('ovr',3),effect('reactions',2)],
+    4:[effect('ovr',4),effect('reactions',3),effect('positioning',3)]
+  }),
+  2:color(2,'feature',{1:2},{1:[effect('finishing',3)]}),
+  3:color(3,'feature',{1:2},{1:[effect('crossing',3)]}),
+  10001:grade(10001,3,4),10002:grade(10002,1,3),
+  10003:color(10003,'enhance',{1:5},{1:[effect('ovr',1)]}),
+  10004:grade(10004,4,5)
+};
+
+test('소속 단계는 선발의 해당 선수만 센다',()=>{
+  for (const [n,lv] of [[2,0],[3,1],[5,1],[6,2],[7,2],[8,3],[10,3],[11,4]]) {
+    const group=make(n,1,[1]);
+    assert.equal(TC.squad(defs,group,1).ratings.ST.chosen.affiliation?.lv||0,lv);
+  }
+  const team=make(11,1,[1]);
+  team[10].card.colorIds=[];
+  const {ratings}=TC.squad(defs,team,1);
+  assert.equal(ratings.ST.chosen.affiliation.lv,3);
+  assert.equal(ratings.GK.ovr,100);
+});
+
+test('강화 인원 합산과 등급별 최상위 효과는 별도 계산한다',()=>{
+  const team=make(11);
+  [11,11,11,11,11,8,8,8,5,5,3].forEach((g,i)=>team[i].grade=g);
+  const {ratings}=TC.squad(defs,team,5);
+  assert.equal(ratings.ST.ovr,100+4+21+4);
+  assert.equal(ratings.LB.ovr,100+4+15+4);
+  assert.equal(ratings.RCB.ovr,100+4+6+3);
+  assert.equal(ratings.GK.ovr,100+4+2+1);
+  assert.equal(TC.squad(defs,make(4,13),1).ratings.ST.ovr,127);
+  assert.equal(TC.squad(defs,make(8,13),1).ratings.ST.ovr,132);
+});
+
+test('0강부터 13강까지 단일 카드의 강화 보정과 0강의 팀컬러 집계',()=>{
+  const expected=[97,100,101,102,104,106,108,111,115,117,119,121,124,127];
+  for(const [grade,ovr] of expected.entries()) {
+    assert.equal(TC.squad(defs,make(1,grade),1).ratings.ST.ovr,ovr);
+  }
+  const squad=TC.squad(defs,make(11,0,[1]),1);
+  assert.equal(squad.ratings.ST.chosen.affiliation.lv,4);
+  assert.equal(squad.ratings.ST.chosen.enhance,undefined);
+});
+
+test('자동 적용은 포지션별 가중치로 특성 하나만 고르고, 지정한 특성이 있으면 우선한다',()=>{
+  const group=make(3,1,[2,3]);
+  const auto=TC.squad(defs,group,1);
+  assert.equal(auto.ratings.ST.chosen.feature.id,2);
+  assert.equal(auto.ratings.LM.chosen.feature.id,3);
+  const chosen=TC.squad(defs,group,1,3);
+  assert.equal(chosen.ratings.ST.stats['크로스'],103);
+  assert.equal(chosen.ratings.ST.stats['골 결정력'],100);
+  assert.equal(TC.squad(defs,group.slice(0,1),1,3).ratings.ST.chosen.feature,undefined);
+});
+
+test('세 종류를 합친 후에 소수점을 버리고, 팀 평균은 GK를 제외한다',()=>{
+  const team=make(11,8,[1,2]);
+  team[10].grade=1;
+  const {ratings,average}=TC.squad(defs,team,5);
+  const st=ratings.ST;
+  const base = 100 + 15 + 4 + 4 + 4; // base, grade, adaptation, affiliation, enhancement
+  assert.equal(st.stats['골 결정력'],base+3);
+  assert.equal(st.stats['위치 선정'],base+3);
+  assert.equal(st.ovr,base+Math.floor((3*18+3*13+3*8)/100));
+  assert.equal(average,Math.floor(positions.slice(0,10).reduce((n,id)=>n+ratings[id].ovr,0)/10));
+  assert.equal(TC.squad(defs,[team[10]],5).average,0);
+});
+
+test('배치 미리보기는 한 명만 추가하고, 후보는 보너스를 받지 않는다',()=>{
+  const team=make(8,8,[1,2]);
+  const counts=TC.count(team.slice(1));
+  const v=TC.evaluate(defs,counts,team[0],5,0,true);
+  assert.deepEqual(v,TC.squad(defs,team,5).ratings.ST);
+  assert.equal(TC.evaluate(defs,null,team[0],5).ovr,119);
+  assert.equal(counts.get(1),7);
+});
+
+test('다른 소속과 가상 리그 선수를 단일 팀으로 묶지 않는다',()=>{
+  const single={90000000:{...defs[1],id:90000000}};
+  const team=make(3,1,[90000000]);
+  team.forEach((e,i)=>e.card.club=i+1);
+  assert.equal(TC.squad(single,team,1).ratings.LM.ovr,100);
+  team.forEach(e=>{e.card.club=7;e.card.league=2028;});
+  assert.equal(TC.squad(single,team,1).ratings.LM.ovr,100);
+});
+
+test('로컬 카드가 있으면 내장된 모든 포지션 기준값을 다시 계산한다',
+  {skip:!require('node:fs').existsSync(__dirname+'/players.local.js')},()=>{
+    global.window={};
+    require('./players.local.js');
+    const {cards}=window.squadData;
+    delete global.window;
+    for (const card of cards) {
+      for (const [pos,ovr] of Object.entries(card.ovr)) {
+        assert.equal(TC.overall(card.stats,pos),ovr,card.spid+' '+pos);
+      }
+    }
+  });

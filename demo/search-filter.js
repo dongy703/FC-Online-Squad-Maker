@@ -1,0 +1,65 @@
+'use strict';
+const PlayerFilter = (() => {
+  const normalize = value => String(value ?? '').toLowerCase().replace(/[\s.·-]/g,'');
+  const groups = {FW:['ST','CF','LW','RW'], MF:['CM','CAM','CDM','LM','RM'],
+    DF:['CB','RB','LB','RWB','LWB'], GK:['GK']};
+  const ranges = {
+    ovr:['OVR',0,200], salary:['급여',4,99], price:['선수가치',0,999900000,'단위:천'],
+    height:['키',140,250,'cm'], weight:['몸무게',40,200,'kg'], birth:['출생년도',1900,2010], score:['평점',0,10]
+  };
+  function defaults() {
+    const limits=Object.fromEntries(Object.entries(ranges).map(([k,[,lo,hi]])=>[k,[lo,hi]]));
+    return {limits,history:true,league:0,club:'',year:0,continent:'',nation:0,category:'',color:0,
+      foot:0,weak:0,seasons:new Set(),positions:new Set(),body:0,special:false,rep:0,stars:0,
+      abilities:Array.from({length:3},()=>({name:'',min:40})),traits:['','','']};
+  }
+  function matchesClub(c,f,leagueByName) {
+    if (!f.club && !f.league) return true;
+    const same=(name,league)=>f.club ? normalize(name)===normalize(f.club) : f.league===league;
+    if (!f.history) return same(c.profile?.clubteam_kor,c.league);
+    const history=c.profile?.history || [];
+    if (!f.year && same(c.profile?.clubteam_kor,c.league)) return true;
+    return history.some(([start,end,name])=>same(name,leagueByName.get(normalize(name))) &&
+      (!f.year || (+start<=f.year && (!end || +end>=f.year))));
+  }
+  function within(f,key,value) {
+    const [lo,hi]=f.limits[key];
+    if (lo===ranges[key][1] && hi===ranges[key][2]) return true;
+    if (value==null || !Number.isFinite(value)) return false;
+    return value>=lo && (value<=hi || (key==='price' && hi===ranges.price[2]));
+  }
+  const skill=(p,g)=>Math.min(6,(p?.skillmoves??0)+1+Number(g>=5)+Number(g>=8)+Number(g>=13));
+  function matches(c,f,env) {
+    const p=c.profile;
+    if (env.term && !normalize(c.name+' '+c.season).includes(env.term)) return false;
+    if (f.seasons.size && !f.seasons.has(c.season)) return false;
+    if (f.color && !c.colorIds.includes(f.color)) return false;
+    if (f.foot && c.foot!==f.foot || f.weak && c.weak!==f.weak) return false;
+    if (f.continent && env.continents.get(+c.nation)!==f.continent || f.nation && +c.nation!==f.nation) return false;
+    if (f.positions.size && ![c.pos,env.positions[p?.preferredposition2],env.positions[p?.preferredposition3]].some(pos=>f.positions.has(pos))) return false;
+    if (f.body && p?.n4BodyType!==f.body || f.special && !p?.n1BodyOnly) return false;
+    if (f.rep && p?.internationalrep!==f.rep || f.stars && skill(p,env.grade)!==f.stars) return false;
+    if (f.traits.some(Boolean) && !f.traits.some(name=>(c.traits || c.gold).includes(name))) return false;
+    if (!within(f,'salary',c.salary) || !within(f,'price',Number(c.prices[env.grade]||0)/1000) ||
+        !within(f,'height',p?.height) || !within(f,'weight',p?.weight) ||
+        !within(f,'birth',Number(p?.birthdate?.slice(0,4))) || !within(f,'score',env.scores[c.spid])) return false;
+    if (!matchesClub(c,f,env.leagueByName)) return false;
+    if (!within(f,'ovr',c.ovr[c.pos]+env.bonus)) return false;
+    return f.abilities.every(a=>!a.name || c.stats[a.name]+env.bonus>=a.min);
+  }
+  function groupCards(cards,fold) {
+    const rows=[], seen=new Map();
+    for (const card of cards) {
+      let row=seen.get(card.pid);
+      if (!row || !fold) {
+        row=[];
+        seen.set(card.pid,row);
+        rows.push(row);
+      }
+      row.push(card);
+    }
+    return rows;
+  }
+  return {normalize,groups,ranges,defaults,matches,skill,groupCards};
+})();
+if (typeof module!=='undefined') module.exports=PlayerFilter;

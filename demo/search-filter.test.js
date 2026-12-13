@@ -1,0 +1,87 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const filter=require('./search-filter');
+const Squad=require('./rules');
+
+function fixture() {
+  const f=filter.defaults();
+  const card={
+    pid:1,spid:1001,season:'A',name:'가상 선수',pos:'CF',foot:2,weak:5,nation:1,
+    teams:['한강'],colorIds:[42],traits:['트릭스터','플레이 메이커'],gold:['트릭스터'],
+    ovr:{CF:110},stats:{속력:115},salary:29,prices:{1:'3240000',8:'9600000'},
+    league:2,profile:{clubteam_kor:'한강',history:[['2019','2023','서울',''],['2024','','한강','']],
+      birthdate:'1999-01-01',height:180,weight:71,n4BodyType:2,n1BodyOnly:1,
+      preferredposition2:1,internationalrep:3,skillmoves:3}
+  };
+  const env={term:'',grade:1,bonus:0,leagueByName:new Map([['서울',1],['한강',2]]),
+    continents:new Map([[1,'아시아']]),scores:{1001:8.6},positions:['GK','LW']};
+  return {card,env,f,pass:()=>filter.matches(card,f,env)};
+}
+
+test('클럽 경력과 소속 기간을 함께 적용한다',()=>{
+  const {f,pass}=fixture();
+  Object.assign(f,{league:1,club:'서울',year:2023});
+  assert.ok(pass());
+  f.year=2024;
+  assert.ok(!pass());
+  f.history=false;
+  f.year=0;
+  assert.ok(!pass());
+  f.club='한강';f.league=2;
+  assert.ok(pass());
+});
+
+test('등록 포지션 필터는 선택할 때만 적용하고 보조 포지션도 허용한다',()=>{
+  const {f,pass}=fixture();
+  assert.ok(pass());
+  f.positions.add('LM');
+  assert.ok(!pass());
+  f.positions.add('LW');
+  assert.ok(pass());
+});
+
+test('커스텀 금특은 별도 조건이며 세부 특성 세 칸은 OR로 검색한다',()=>{
+  const {card,f,pass}=fixture();
+  f.traits=['스피드스터','라인 브레이커','플레이 메이커'];
+  assert.ok(pass());
+  assert.ok(!Squad.matches(card,'한강',{traits:['플레이 메이커']}));
+  assert.ok(Squad.matches(card,'한강',{traits:['스피드스터','트릭스터']}));
+  f.traits[2]='';
+  assert.ok(!pass());
+});
+
+test('강화로 변하는 OVR, 세부 스탯, 개인기와 천 BP 단위를 비교한다',()=>{
+  const {env,f,pass}=fixture();
+  f.limits.price=[3000,3500];
+  assert.ok(pass());
+  f.stars=6;
+  f.abilities[0]={name:'속력',min:130};
+  f.limits.ovr=[125,125];
+  Object.assign(env,{grade:8,bonus:15});
+  assert.ok(!pass());
+  f.limits.price=[9500,9600];
+  assert.ok(pass());
+  f.abilities[0].min=131;
+  assert.ok(!pass());
+});
+
+test('이름, 클래스, 주발, 약발, 국적, 체형, 팀컬러, 평점과 명성 필터를 조합한다',()=>{
+  const {env,f,pass}=fixture();
+  env.term=filter.normalize('가상선수');
+  Object.assign(f,{weak:5,foot:2,body:2,special:true,rep:3,continent:'아시아',nation:1,color:42});
+  f.seasons.add('A');
+  Object.assign(f.limits,{score:[8.6,10],height:[180,180],weight:[60,75],birth:[1999,2000],salary:[29,30]});
+  assert.ok(pass());
+  f.limits.score[0]=8.7;
+  assert.ok(!pass());
+  f.limits.score[0]=8;
+  f.foot=1;
+  assert.ok(!pass());
+});
+
+test('동일 선수 접기는 이름이 같은 다른 선수를 구분하고 정렬을 유지한다',()=>{
+  const {card}=fixture();
+  const other={...card,pid:2},another={...card,season:'B'};
+  assert.deepEqual(filter.groupCards([card,other,another],true),[[card,another],[other]]);
+  assert.equal(filter.groupCards([card,other,another],false).length,3);
+});
