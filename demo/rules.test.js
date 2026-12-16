@@ -203,6 +203,73 @@ test('작은 조합에서는 예상 순위 256위 밖의 팀컬러 역전도 반
   assert.equal(result.RM,a);
 });
 
+test('BP 예산은 직접 넣은 선수와 후보 비용까지 빼고, 1 BP 초과와 시세 누락을 거른다',()=>{
+  const fixed={...a,salary:20,bp:9007199254740993n};
+  const state={...make(1,{LM:fixed}),bpCap:9007199254741093n,benchBP:10n,price:c=>c.bp};
+  const allowed={...b,salary:30,bp:90n};
+  state.cards=[allowed,...[null,91n].map(bp=>({...c,weak:5,bp,fit:{RM:150}}))];
+  assert.equal(complete(state).RM,allowed);
+  assert.equal(complete({...state,bpCap:state.bpCap-1n}),null);
+  assert.equal(complete({...state,benchBP:null}),null);
+  assert.equal(complete({...state,picks:{LM:{...fixed,bp:null}}}),null);
+  assert.deepEqual(state.picks,{LM:fixed});
+});
+
+test('한 선수의 비싼 시즌과 저렴한 시즌을 함께 고려해 급여와 BP를 동시에 지킨다',()=>{
+  const state={...make(1),salaryCap:50,bpCap:80n,price:c=>c.bp};
+  const budgetCard={...a,salary:25,spid:12,bp:30n,fit:{LM:105,RM:70}};
+  state.cards=[{...budgetCard,spid:11,bp:31n,fit:{LM:150,RM:110}},budgetCard,
+    {...b,spid:13,salary:25,bp:50n,fit:{LM:60,RM:110}},
+    {...b,spid:14,salary:26,bp:20n,fit:{LM:65,RM:130}}];
+  const result=complete(state);
+  assert.equal(result.LM,budgetCard);
+  assert.equal(result.RM.spid,13);
+  assert.equal(complete({...state,bpCap:79n}),null);
+  assert.equal(complete({...state,bpCap:0n}),null);
+});
+
+test('큰 명단에서도 같은 급여의 저가 후보와 양발, 특성 인원, GK를 보존한다',()=>{
+  const slots=['ST','LM','RM','GK'].map(id=>({id,role:id==='GK'?'골키퍼':'윙'}));
+  const state={...make(1),slots,salaryCap:80,bpCap:800n,price:c=>c.bp,
+    feature:{id:12,minimums:{1:2}},cards:[]};
+  state.rules.골키퍼={min:0,traits:[]};
+  for (let i=0;i<3400;i++) state.cards.push({...a,pid:100+i,spid:100+i,salary:20,bp:510n,
+    colorIds:[12],weak:5,fit:{ST:160,LM:160,RM:160,GK:160}});
+  for (let i=0;i<4;i++) state.cards.push({...b,pid:i+1,spid:i+1,salary:20,bp:200n,
+    colorIds:i<2?[12]:[],pos:i===3?'GK':'LW',weak:i===1?5:4,fit:{ST:100,LM:100,RM:100,GK:100}});
+  const result=complete(state);
+  assert.equal(result.GK.pid,4);
+  assert.equal(new Set(Object.values(result).map(c=>c.pid)).size,4);
+  assert.equal(Object.values(result).reduce((v,c)=>v+c.bp,0n),800n);
+  assert.equal(complete({...state,bpCap:799n}),null);
+});
+
+test('두 상한과 중복 시즌이 있는 고정 표본에서 해의 존재를 독립적인 전수 탐색과 대조한다',()=>{
+  let seed=725;
+  const rand=n=>((seed=(1664525*seed+1013904223)>>>0)>>>8)%n;
+  const slots=['GK','ST','LM','RM'].map((id,i)=>({id,role:i<2?'톱':'윙'}));
+  for (let k=0;k<80;k++) {
+    const cards=Array.from({length:12},(_,i)=>({
+      pid:rand(8),spid:i+1,pos:i<3?'GK':'ST',weak:rand(2)+4,salary:rand(12)+10,
+      bp:rand(10)?BigInt(1+rand(30)):null,colorIds:rand(2)?[12]:[],
+      fit:{GK:rand(80),ST:rand(80),LM:rand(80),RM:rand(80)}
+    }));
+    const min=rand(3),cost=50+rand(20),bp=BigInt(35+rand(40)),target=rand(4);
+    function valid(list) {
+      return list[0].pos==='GK' && new Set(list.map(c=>c.pid)).size===4 &&
+        list.filter(c=>c.colorIds.includes(12)).length>=target &&
+        list.slice(0,2).filter(c=>c.weak===5).length>=min &&
+        list.slice(2).some(c=>c.weak===5) && list.every(c=>c.bp!=null) &&
+        list.reduce((n,c)=>n+c.salary,0)<=cost && list.reduce((n,c)=>n+c.bp,0n)<=bp;
+    }
+    const possible=cards.slice(0,3).some(a=>cards.some(b=>cards.some(c=>cards.some(d=>valid([a,b,c,d])))));
+    const result=complete({slots,cards,picks:{},salaryCap:cost,bpCap:bp,price:c=>c.bp,
+      rules:{톱:{min,traits:[]},윙:{min:1,traits:[]}},feature:{id:12,minimums:{1:target}}});
+    assert.equal(!!result,possible,'표본 '+k);
+    if (result) assert.ok(valid(slots.map(s=>result[s.id])));
+  }
+});
+
 test('큰 조합에서는 두 자리의 급여를 다시 나눠 보너스가 높은 조합을 찾는다',()=>{
   const slots=['A','B','C','D','E'].map(id=>({id,role:id}));
   const rules=Object.fromEntries(slots.map(({id})=>[id,{min:0,traits:[id]}]));

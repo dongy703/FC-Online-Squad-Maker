@@ -44,6 +44,10 @@ const TeamColors = (() => {
     return Math.floor(weighted(stats,position)/100);
   }
 
+  function registeredOvr(card) {
+    return card.ovr[card.pos] ?? card.ovr[aliases[card.pos]];
+  }
+
   function effectScore(effects,factors) {
     return effects.reduce((v,b)=>v+b.value*(b.type==='ovr'?100:(factors[b.type]||0)),0);
   }
@@ -189,22 +193,55 @@ const TeamColors = (() => {
       const base=bonus?Math.floor((weighted(card.stats,id)+bonus)/100):(card.ovr?.[aliases[id] || id] ?? card.fit[id]);
       return base+gradeBonus[grade(card)]+adapt-1;
     }
-    function evaluate(picks) {
-      const entries=slots.map(({id})=>({position:id,card:picks[id],grade:grade(picks[id])}));
-      const counts=count(entries);
+    function bonusFor(entry,counts) {
+      const chosen=chooseColors(defs,counts,entry);
+      return Object.values(chosen).reduce((n,color)=>n+color.score,0);
+    }
+    function scoreFor(entry,bonus) {
+      const points=weighted(entry.card.stats,entry.position)+bonus;
+      return Math.floor(points/100)+gradeBonus[entry.grade]+adapt-1;
+    }
+    function totals(entries,counts) {
       let sum=0,gk=0;
       for (const entry of entries) {
-        // Same weighted total as squad(), without building all 34 display stats.
-        const chosen=chooseColors(defs,counts,entry);
-        let points=weighted(entry.card.stats,entry.position);
-        for (const color of Object.values(chosen)) points+=color.score;
-        const ovr=Math.floor(points/100)+gradeBonus[entry.grade]+adapt-1;
+        const ovr=scoreFor(entry,bonusFor(entry,counts));
         sum+=ovr;
         if (entry.position==='GK') gk=ovr;
       }
+      return {sum,gk};
+    }
+    const at=(picks,id)=>({position:id,card:picks[id],grade:grade(picks[id])});
+    function evaluate(picks) {
+      const entries=slots.map(({id})=>at(picks,id));
+      const {sum,gk}=totals(entries,count(entries));
       return rank(sum,gk);
     }
-    return {rating,rank,evaluate};
+    // Only colors reaching a threshold can affect an otherwise fixed XI.
+    // Cards with the same active memberships share the other players' totals
+    // and the weighted color contribution, even when their base stats differ.
+    function replacements(picks,position) {
+      const others=slots.filter(s=>s.id!==position).map(({id})=>at(picks,id));
+      const existing=count(others),active=new Map(),cache=new Map();
+      return card=>{
+        const entry={card,grade:grade(card),position};
+        let signature='';
+        for (const id of groups(card,entry.grade)) {
+          const k=key(id,card);
+          if (k===null || !defs[id]) continue;
+          if (!active.has(k)) active.set(k,level(defs[id],(existing.get(k)||0)+1));
+          if (active.get(k)) signature+=k+',';
+        }
+        let context=cache.get(signature);
+        if (!context) {
+          const counts=count([...others,entry]);
+          context={...totals(others,counts),bonus:bonusFor(entry,counts)};
+          cache.set(signature,context);
+        }
+        const ovr=scoreFor(entry,context.bonus);
+        return rank(context.sum+ovr,position==='GK'?ovr:context.gk);
+      };
+    }
+    return {rating,rank,evaluate,replacements};
   }
 
   function summary(stats,keeper) {
@@ -250,6 +287,6 @@ const TeamColors = (() => {
     });
   }
 
-  return {labels,aliases,gradeBonus,overall,level,relatedFeatures,count,evaluate,squad,scoring,summary,lineOf,lineAverages};
+  return {labels,aliases,gradeBonus,overall,registeredOvr,level,relatedFeatures,count,evaluate,squad,scoring,summary,lineOf,lineAverages};
 })();
 if (typeof module!=='undefined') module.exports=TeamColors;

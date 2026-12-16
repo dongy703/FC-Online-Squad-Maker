@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="search.css">
 <link rel="stylesheet" href="market.css">
+<link rel="stylesheet" href="tools.css">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -24,6 +25,8 @@
 <symbol id="i-affiliation" viewBox="0 0 24 24"><path d="M4 22V4m0 0c6-5 10 4 17 0v11c-7 4-11-5-17 0Z"/></symbol>
 <symbol id="i-enhance" viewBox="0 0 24 24"><path d="M12 2 3 11h5v5h8v-5h5L12 2ZM8 20h8"/></symbol>
 <symbol id="i-feature" viewBox="0 0 24 24"><path d="m9 8 3-3h4l6 6-4 4m-3 3-3 3-6-6-4-4 6-6 3 1m2 0-5 5 2 2 4-2 5 5-2 2-4-3m3 3-2 2-3-3"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2"/></symbol>
+<symbol id="i-compare" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M3 4v6m18 4v6"/></symbol>
 </svg>
 <header>
   <div class="brand" lang="en"><i></i>SQUAD<span>LAB</span></div>
@@ -32,7 +35,13 @@
   <button id="save" class="green" aria-label="스쿼드 저장"><svg><use href="#i-save"/></svg><span>스쿼드 저장</span></button></div>
 </header>
 <main>
-  <div class="modes switch" id="modes"><button aria-pressed="true">로스터</button><button aria-pressed="false">전술</button></div>
+  <div class="squadNav">
+    <div class="modes switch" id="modes"><button aria-pressed="true">로스터</button><button aria-pressed="false">전술</button></div>
+    <div class="squadTools">
+      <button id="compare"><svg><use href="#i-compare"/></svg>선수 비교</button>
+      <button id="share"><svg><use href="#i-share"/></svg>공유 · PNG</button>
+    </div>
+  </div>
   <div id="summary"></div>
   <div class="workspace">
     <section class="left">
@@ -59,6 +68,14 @@
     <aside>
       <nav class="panels switch" id="panels"><button>커스텀 조건</button><button>내 스쿼드</button><button>편집 기록</button></nav>
       <div id="side"></div>
+      <section class="budgetBox">
+        <label for="budget">BP 예산 <small>선발 + 후보</small></label>
+        <div>
+          <input id="budget" type="text" maxlength="64" autocomplete="off" placeholder="제한 없음" aria-describedby="budgetHelp">
+          <button id="unlimit" type="button" aria-label="예산 제한 해제" hidden><svg><use href="#i-close"/></svg></button>
+        </div>
+        <p id="budgetHelp" aria-live="polite"></p>
+      </section>
       <div id="actions"><button id="auto" class="green"><svg><use href="#i-bolt"/></svg>빈자리 자동완성</button>
         <button id="undo"><svg><use href="#i-undo"/></svg>실행 취소</button>
         <button id="reset"><svg><use href="#i-refresh"/></svg>배치 초기화</button>
@@ -99,10 +116,26 @@
 </dialog>
 <dialog id="detail" aria-labelledby="cardName"><button class="close" aria-label="상세 닫기"><svg><use href="#i-close"/></svg></button><div id="attributes"></div></dialog>
 <dialog id="popup" aria-labelledby="popupTitle"><div class="dialogHead"><h2 id="popupTitle"></h2><button class="close" aria-label="닫기"><svg><use href="#i-close"/></svg></button></div><div id="popupBody"></div></dialog>
+<dialog id="comparison" aria-labelledby="compareTitle">
+  <div class="dialogHead"><h2 id="compareTitle">선수 비교</h2><button class="close" aria-label="비교 닫기"><svg><use href="#i-close"/></svg></button></div>
+  <div id="compareBody"></div>
+</dialog>
+<dialog id="comparePicker" aria-labelledby="compareFindTitle">
+  <div class="dialogHead"><h2 id="compareFindTitle">선수 선택</h2><button class="close" aria-label="선수 선택 닫기"><svg><use href="#i-close"/></svg></button></div>
+  <form id="compareFind"><input id="compareQuery" aria-label="비교할 선수명" placeholder="선수명 또는 시즌 검색" autocomplete="off" autofocus><button class="green">검색</button></form>
+  <div id="compareList"></div>
+</dialog>
+<dialog id="sharing" aria-labelledby="shareTitle">
+  <div class="dialogHead"><h2 id="shareTitle">스쿼드 공유</h2><button class="close" aria-label="공유 닫기"><svg><use href="#i-close"/></svg></button></div>
+  <div id="shareBody"></div>
+</dialog>
 <div id="toast" role="status"></div>
-<script src="rules.js"></script>
 <script src="team-colors.js"></script>
-<script src="search-filter.js"></script>
+<script src="rules.js"></script>
 <script src="market.js"></script>
+<script src="search-filter.js"></script>
+<script src="share.js"></script>
+<script src="squad-image.js"></script>
+<script src="compare.js"></script>
 <script src="boot.js"></script>
 </body></html>

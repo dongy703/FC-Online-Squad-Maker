@@ -266,6 +266,14 @@ dialog::backdrop{background:#0d0e16a6}
  .dialogHead{height:48px}
  .tools{gap:3px}
 }
+@media(min-width:611px) and (max-width:760px){
+ .brand{font-size:20px}
+ .sample .brand small{display:none}
+ header nav button{width:134px;font-size:14px}
+ #save{padding:0 18px 0 28px;font-size:14px;white-space:nowrap}
+ #summary{grid-template-columns:1fr 1fr;gap:14px 0}
+ .metric:nth-child(3){border-left:none}
+}
 @media(max-width:610px){
  header{height:48px;padding-left:10px}
  .brand{font-size:17px}
@@ -400,11 +408,12 @@ body.night .effect{color:#56de94}
 @media(hover:none),(max-width:610px){
  .cardTools{display:none}
  .touchActions{display:flex;gap:4px;flex-wrap:wrap}
- .touchActions button{height:32px;border:1px solid #d4d9e6;padding:0 8px;border-radius:3px;color:#171a35}
+ .touchActions button{height:40px;min-width:44px;border:1px solid #d4d9e6;padding:0 8px;border-radius:3px;color:#171a35}
  .touchActions button:last-child{color:#b82747}
  .bioControls{flex-wrap:wrap}
- .gradeOptions.compact{width:116px;grid-template-rows:repeat(8,36px)}
- .gradeOptions.compact .rating{width:58px;height:36px}
+ .gradeTrigger.compact,.bioControls .green{min-height:36px}
+ .gradeOptions.compact{width:116px;grid-template-rows:repeat(7,42px)}
+ .gradeOptions.compact .rating{width:58px;height:42px}
  #findGrade{width:62px}
 }
 
@@ -493,6 +502,18 @@ body.night .effect{color:#56de94}
  .clubMetric button b{font-size:16px}
 }
 @media(max-width:610px){
+ #detail>.close{position:sticky;display:flex;top:4px;margin:0 4px -40px auto;height:40px;background:#fffffff2;border-radius:50%}
+ #detail .tabContents{max-height:none;overflow:visible}
+ #detail .tabTitles button{min-height:42px}
+ .conditions .traitList button,.roleList button,.minimum button{min-height:42px}
+ .toolbar>button{min-height:40px}
+ .quick,.metricMore{min-width:28px;min-height:28px}
+ .slot .price{letter-spacing:normal;font-weight:500}
+ .slot .card:not(.plainCard) .cardName b{font-size:calc(1.38em * var(--squeeze));max-width:96%;overflow:hidden;text-overflow:ellipsis}
+ .slot .card:not(.plainCard) .cardStats b{font-size:1.8em}
+ .slot .card:not(.plainCard) .cardStats span{font-size:1.35em}
+ .slot .card:not(.plainCard) .cardStats small{font-size:1em}
+ .slot .card.blank b{font-size:1.9em}
  .playerIntro{padding:20px 12px 15px 2px;min-height:200px;gap:8px}
  .playerIntro .card{font-size:2vw;margin:0 2.5em}
  .bio{font-size:11px}
@@ -567,6 +588,7 @@ body.night .effect{color:#56de94}
 }
 @media(max-width:380px){
  .brand{font-size:15px}
+ .sample .brand small{display:none}
  .traitList button{padding-inline:4px;font-size:11px;gap:3px}
  .clubMetric button{font-size:10px;padding-inline:3px}
  .clubMetric button b{font-size:13px}

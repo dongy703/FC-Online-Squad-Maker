@@ -90,6 +90,34 @@ test('같은 급여라도 기존 선수까지 강화 팀컬러가 발동하는 �
   assert.equal(result.ST,picks.ST);
 });
 
+test('마지막 한 자리는 3천 장 중 사전 순위가 낮아도 다른 선수의 보너스를 함께 반영한다',()=>{
+  const slots=positions.slice(0,5).map(id=>({id,role:'공통'}));
+  const picks=Object.fromEntries(slots.slice(0,4).map(({id},i)=>[id,
+    {pid:i+1,spid:i+1,stats,grade:5,salary:25,weak:4,colorIds:[],ovr:{[TC.aliases[id]||id]:100}}]));
+  const stats2=Object.fromEntries(Object.keys(stats).map(k=>[k,102]));
+  const cards=Array.from({length:3000},(_,i)=>({pid:100+i,spid:100+i,stats:stats2,
+    salary:25,grade:1,weak:4,colorIds:[],ovr:{CDM:102}}));
+  const last=cards.at(-1);
+  Object.assign(last,{grade:5,stats:Object.fromEntries(Object.keys(stats).map(k=>[k,93])),ovr:{CDM:93}});
+  const scoring=TC.scoring(defs,slots,c=>c.grade,5);
+  const result=require('./rules').complete({slots,picks,cards,rules:{공통:{min:0,traits:[]}},...scoring});
+  assert.equal(result.LDM.pid,last.pid);
+});
+
+test('한 자리 교체 점수가 골키퍼, 특수 소속, 강화, 특성까지 전체 재계산과 일치한다',()=>{
+  const slots=positions.map(id=>({id}));
+  const colors={...defs,90000000:color(90000000,'affiliation',{1:3},{1:[effect('ovr',5)]})};
+  const picks=Object.fromEntries(slots.map(({id},i)=>[id,{stats,colorIds:[1,90000000,i%2?2:3],club:i%4,grade:i+1}]));
+  const {evaluate,replacements}=TC.scoring(colors,slots,c=>c.grade,5);
+  for (const {id} of slots) {
+    const score=replacements(picks,id);
+    for (let i=0;i<80;i++) {
+      const card={stats:{...stats,속력:90+i},colorIds:[90000000,...(i%2?[1,2]:[3])],club:i%4,grade:i%14};
+      assert.equal(score(card),evaluate({...picks,[id]:card}),id+' '+i);
+    }
+  }
+});
+
 test('국가 이름의 일부가 들어간 클럽 특성은 국가 대표팀 목록과 분리한다',()=>{
   const features=[
     {name:'2026 가상국',icon:'l100'}, {name:'가상국 듀오',icon:'l200'},
@@ -239,7 +267,9 @@ test('데이터에 포함된 모든 카드의 포지션별 기준값을 다시 �
     delete global.window;
     assert.ok(cards.length>0);
     for (const card of cards) {
-      assert.ok(Number.isFinite(card.ovr[card.pos]),card.spid+' '+card.pos);
+      const registered=TC.registeredOvr(card);
+      assert.ok(Number.isFinite(registered),card.spid+' '+card.pos);
+      assert.equal(registered,TC.overall(card.stats,card.pos),card.spid+' '+card.pos);
       for (const [pos,ovr] of Object.entries(card.ovr)) {
         assert.equal(TC.overall(card.stats,pos),ovr,card.spid+' '+pos);
       }

@@ -199,7 +199,7 @@ body:has(dialog[open]){overflow:hidden}
  #moreFilters:after{content:'+'}
  #filters.expanded #moreFilters:after{content:'−'}
  #find{height:42px}
- #find input{font-size:15px;border-width:3px;padding:0 10px}
+ #find input{font-size:16px;border-width:3px;padding:0 10px}
  #find>button{font-size:14px}
  #sources{height:43px}
  #rankOptions,.sort{min-height:62px}
@@ -216,11 +216,12 @@ body:has(dialog[open]){overflow:hidden}
  .sort input{width:14px;height:14px}
  #sort{height:34px;width:46%}
  #sort button{font-size:12px}
- .result{gap:5px;padding:0 4px;height:75px}
+ .result{gap:4px;padding:0 4px;height:88px}
  .result .portrait{width:42px;height:53px}
  .result .salary{width:23px;height:26px}
  .result .salary span{width:19px;height:21px;font-size:11px}
- .rowActions{width:46px}
+ .rowActions{width:68px}
+ .rowActions button{height:36px}
  .rowTrait,.rowTrait img{width:21px;height:23px}
  .nameLine{gap:3px}
  .nameLine .season{width:15px}
@@ -228,9 +229,9 @@ body:has(dialog[open]){overflow:hidden}
  .nameLine .footLabel{margin-left:0;padding-left:3px}
  .result .rowBottom{gap:3px}
  .amount{margin:0;font-size:11px}
- .rowBottom .more{font-size:11px;padding-left:4px;padding-right:4px}
+ .rowBottom .more{font-size:12px;height:36px;padding-inline:6px}
  .rowBottom .more:after{display:none}
- .rowGrade .compact{width:39px}
+ .rowGrade .compact{width:44px}
  .rowGrade .rating{font-size:12px}
  .fieldButton{height:42px;font-size:13px;padding:0 15px 0 7px}
  .fieldButton:after{right:6px}
@@ -249,4 +250,23 @@ body:has(dialog[open]){overflow:hidden}
  .searchMenu{font-size:13px}
  #customOptions{font-size:12px}
  #customSummary span{font-size:11px}
+}
+@media(max-width:455px){
+ .result{height:100px}
+ .rowInfo{gap:3px}
+ .rowBottom{flex-wrap:wrap}
+ .rowBottom .amount{flex-basis:100%;font-size:12px;line-height:1.35;color:var(--dark)}
+ .nameLine .footLabel{font-size:10px}
+ .rowTrait{position:absolute;left:4px;bottom:9px;pointer-events:none}
+ .rowTrait img{width:18px;height:19px}
+ .result .salary{align-self:flex-start;margin-top:19px}
+}
+@media(max-width:360px){
+ #search{--pad:6px}
+ #sources button{font-size:11px}
+ .result .portrait{width:30px}
+ .rowActions{width:60px}
+ .sort{gap:3px}
+ #sort{width:43%}
+ #sort button{font-size:11px}
 }

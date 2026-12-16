@@ -4,17 +4,52 @@ const Market=(()=>{
   const ttl=15*60*1000;
   const day=(ms=Date.now())=>new Date(ms+9*3600000).toISOString().slice(0,10);
   const key=rows=>rows.map(([id,g])=>id+'@'+g).sort().join(',');
+  // Grade zero is explicitly excluded. A zero quote for a tradable grade
+  // means that we do not know its price, even when other grades have data.
+  function price(card,grade) {
+    if (grade===0) return 0n;
+    const value=BigInt(card.prices[grade] || 0);
+    return value>0n?value:null;
+  }
+  function parseBudget(text) {
+    if (!text.trim()) return null;
+    let rest=text.trim().replace(/\s*BP$/i,'').trim();
+    const invalid=()=>{throw new RangeError('예산을 정수 BP 또는 1조 2500억 형식으로 입력해 주세요.');};
+    if (!rest || rest.length>64) invalid();
+    let total=0n,previous=20;
+    while (rest) {
+      const match=/^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*([경조억만]?)/.exec(rest);
+      if (!match) invalid();
+      const [,integer,fraction='',unit]=match;
+      const digits={'':0,만:4,억:8,조:12,경:16}[unit];
+      if (digits>=previous || fraction.length>digits) invalid();
+      total+=BigInt(integer.replaceAll(',','')+fraction.padEnd(digits,'0'));
+      previous=digits;
+      rest=rest.slice(match[0].length).trimStart();
+    }
+    return total;
+  }
+  function summarize(rows,byId) {
+    let known=0n,missing=0;
+    for (const [id,g] of rows) {
+      const value=price(byId.get(id),g);
+      if (value==null) missing++;
+      else known+=value;
+    }
+    return {known,missing,total:missing?null:known};
+  }
   function week(days={},now=Date.now()) {
     return Array.from({length:7},(_,i)=>{
       const date=day(now-(7-i)*86400000);
       const entry=days[date];
-      return {date,price:entry?BigInt(entry[0]):null,source:entry?.[1]};
+      const value=BigInt(entry?.[0] || 0);
+      return {date,price:value>0n?value:null,source:entry?.[1]};
     });
   }
   function compare(total,days,now) {
     const points=week(days,now);
     const values=points.filter(p=>p.price!=null).map(p=>p.price);
-    const change=p=>p.price==null?null:total-p.price;
+    const change=p=>total==null || p.price==null?null:total-p.price;
     return {points,yesterday:change(points[6]),lastWeek:change(points[0]),
       high:values.length?values.reduce((a,b)=>a>b?a:b):null,
       low:values.length?values.reduce((a,b)=>a<b?a:b):null};
@@ -23,6 +58,7 @@ const Market=(()=>{
   // Only fictional cards use a deterministic example series.
   function example(rows,byId,now=Date.now()) {
     const days={};
+    if (summarize(rows,byId).missing) return {days};
     for (const [i,{date}] of week({},now).entries()) {
       const total=rows.reduce((sum,[id,g])=>{
         const bp=BigInt(byId.get(id).prices[g] || 0);
@@ -51,11 +87,13 @@ const Market=(()=>{
       if (!rows.some(([,grade])=>grade>0) || !request) return;
       const record=read(rows);
       const now=Date.now();
-      if (record.pending || (!force && record.checked && now-record.checked<ttl &&
+      const interval=record.error || record.stale?60000:ttl;
+      if (record.pending || record.retryAt>now || (!force && record.checked && now-record.checked<interval &&
           day(record.checked)===day(now))) return;
       remember(rows,record);
       record.pending='시세 조회 중';
       record.error=false;
+      record.retryAt=0;
       update(rows,record);
       try {
         const first=await request(rows,force?'refresh':'quote');
@@ -66,8 +104,9 @@ const Market=(()=>{
           const filled=await request(rows,'history');
           Object.assign(record,filled);
         }
-      } catch {
+      } catch (error) {
         record.error=true;
+        if (Number.isFinite(error?.retryAfter) && error.retryAfter>0) record.retryAt=Date.now()+error.retryAfter*1000;
       } finally {
         record.pending='';
         record.checked=record.error || record.stale?Date.now():record.stamp*1000;
@@ -145,6 +184,6 @@ const Market=(()=>{
     box.append(extremes,plot,readout);
     return box;
   }
-  return {day,key,week,compare,example,client,ttl,changes,chart};
+  return {day,key,price,parseBudget,summarize,week,compare,example,client,ttl,changes,chart};
 })();
 if (typeof module!=='undefined') module.exports=Market;

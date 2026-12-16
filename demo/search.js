@@ -19,6 +19,17 @@ const foldedOpen=new Set();
 const clubOptions=new Map();
 let searchPool;
 
+$('search').onclose=()=>{
+  if ($('search').open) return;
+  // "More" and folded season buttons close over the full sorted pool.
+  $('results').replaceChildren();
+  searchPool=null;
+  rowGrades.clear();
+  foldedOpen.clear();
+  picker='';
+  sidePanel();
+};
+
 function customPool(id,includeAssigned=false) {
   // The regular results and name suggestions share the same eligible cards
   // until the slot, role or team conditions change.
@@ -99,14 +110,16 @@ function runSearch() {
   foldedOpen.clear();
   results();
 }
-function field(label,list,value,update,disabled=false) {
-  const active=list.find(x=>x[0]===value);
+function field(label,itemsForField,value,update,disabled=false) {
+  const lazy=typeof itemsForField==='function';
+  const active=lazy?(value && [value,value]):itemsForField.find(x=>x[0]===value);
   const button=btn(active ? active[1] : label,()=>{},'fieldButton');
   button.setAttribute('aria-label',label);
   button.setAttribute('aria-expanded','false');
   button.disabled=disabled;
   button.title=button.textContent;
   button.onclick=()=>{
+    const list=lazy?itemsForField():itemsForField;
     const menu=node('div','searchMenu');
     menu.style.width=Math.max(158,button.offsetWidth)+'px';
     const items=node('div','menuItems');
@@ -225,7 +238,7 @@ function basicControls() {
   },disabled);
   const year=new Date().getFullYear();
   right.append(direct,choice('league','리그',leagues),
-    choice('club','클럽',clubsFor(f.league,f.history)),
+    choice('club','클럽',()=>clubsFor(f.league,f.history)),
     choice('year','전체',Array.from({length:year-1899},(_,i)=>toPair(year-i)),!f.history || !f.club),
     choice('continent','대륙',[...new Set(continents.values())].filter(Boolean).map(toPair)),
     choice('nation','국적',nations.filter(([,,region])=>!f.continent || region===f.continent)),
@@ -520,9 +533,9 @@ function resultRow(c,id,current,used) {
   const price=node('span','amount');
   const gradeWrap=node('div','rowGrade');
   const display=preview(c,id,current);
-  price.textContent=fmt(cost(c,current))+' BP';
-  price.title=cost(c,current).toLocaleString('ko-KR')+' BP';
-  ovr.textContent=c.ovr[c.pos]+TeamColors.gradeBonus[current];
+  price.textContent=bpLabel(cost(c,current));
+  price.title=bpLabel(cost(c,current),true);
+  ovr.textContent=registeredOvr(c)+TeamColors.gradeBonus[current];
   const score=directory.scores?.[c.spid];
   add.title=(used?'배치 중 · ':'')+(isSub(id)?c.pos:id)+' '+display.ovr+' · '+current+'강'+
     (score==null?'':' · 평점 '+score.toFixed(1));
@@ -565,14 +578,21 @@ function quickSearch(id,trigger) {
     list.replaceChildren();
     if (term.length<2) {input.focus();return;}
     const matches=customPool(id).filter(c=>PlayerFilter.matchesName(c,term))
-      .sort((a,b)=>b.ovr[b.pos]-a.ovr[a.pos]);
-    for (const c of matches) {
-      const button=btn('',()=>{picker=id;focusRole(id);put(c,state.level);picker='';});
-      button.append(seasonImg(c.season),node('span','salary',c.salary),
-        node('span','',c.ovr[c.pos]+TeamColors.gradeBonus[state.level]),node('b','',c.name));
-      if (c.gold[0]) button.append(goldIcon(c.gold[0]));
-      list.append(button);
+      .sort((a,b)=>registeredOvr(b)-registeredOvr(a));
+    function show(offset) {
+      for (const c of matches.slice(offset,offset+40)) {
+        const button=btn('',()=>{picker=id;focusRole(id);put(c,state.level);picker='';});
+        button.append(seasonImg(c.season),node('span','salary',c.salary),
+          node('span','',registeredOvr(c)+TeamColors.gradeBonus[state.level]),node('b','',c.name));
+        if (c.gold[0]) button.append(goldIcon(c.gold[0]));
+        list.append(button);
+      }
+      if (offset+40<matches.length) {
+        const more=btn('선수 더 보기',()=>{more.remove();show(offset+40);});
+        list.append(more);
+      }
     }
+    show(0);
     if (!matches.length) list.append(node('p','muted','검색된 선수가 없습니다.'));
     const rect=popup.getBoundingClientRect();
     if (rect.bottom>innerHeight-6) popup.style.top=Math.max(5,innerHeight-6-rect.height)+'px';

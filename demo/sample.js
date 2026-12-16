@@ -6,7 +6,7 @@
   const names=[
     '서이든 윤바다 강유찬 이다온 정루하 송한결 고재윤 문시우 오태림 신도율 박하민 임태하 최우솔 차준혁 권한울 유해준',
     '김로하 한이준 박온유 고주원 신강윤 이태오 서도헌 송유건 민재율 남서후 천현우 오하람 정아인 문시환 안윤재 이한솔',
-    '이로운 최은찬 김리안 배시원 정재하 홍주혁 강도윤 문지후 유은호 임이안 서제이 진가온 윤재하 차하준 이준호 백도현'
+    '이로운 최은찬 김리안 배시원 정재하 홍주혁 강도윤 문지후 유은호 임이안 서제이 진가온 윤재하 차하준 이별찬 백도현'
   ];
   const lineup=['ST','LW','RW','CAM','CDM','CM','LB','CB','CB','RB','GK','ST','LM','RM','CDM','GK'];
   const positionCodes='GK SW RWB RB RCB CB LCB LB LWB RDM CDM LDM RM RCM CM LCM LM RAM CAM LAM RF CF LF RW RS ST LS LW'.split(' ');

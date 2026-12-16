@@ -1,0 +1,149 @@
+/* Budget and squad tools */
+.budgetBox{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 12px;margin:18px 23px 0;padding-top:16px;border-top:1px solid var(--line)}
+.budgetBox label{font-weight:700;line-height:1.3}
+.budgetBox small{display:block;font-weight:400;color:var(--sub);font-size:11px}
+.budgetBox>div{position:relative}
+#budget{width:100%;border-radius:4px;padding-right:34px;font-variant-numeric:tabular-nums;text-align:right;background:var(--soft)}
+#budget:placeholder-shown{padding-right:12px}
+#budget[aria-invalid]{border-color:#e84464}
+#unlimit{position:absolute;right:0;top:0;height:100%;width:34px;color:var(--sub)}
+#budgetHelp{grid-column:1/-1;color:var(--sub);font-size:12px;text-align:right;overflow-wrap:anywhere}
+#budgetHelp.over{color:#bc2341;font-weight:600}
+.night #budgetHelp.over{color:#ff93a5}
+.budgetBox+#actions{padding-top:12px}
+@media(max-width:1160px){
+ .budgetBox{margin-inline:14px}
+}
+@media(max-width:610px){
+ #budget{font-size:16px;height:44px}
+}
+
+.squadNav{display:flex;gap:16px}
+.squadNav .modes{flex:1}
+.squadTools{display:flex;gap:8px;width:28.5%;min-width:260px}
+.squadTools button{flex:1;gap:8px;background:var(--paper);border:1px solid var(--line);font-size:16px;border-radius:4px}
+.squadTools svg{width:20px;height:20px}
+.squadTools button:hover{background:var(--hover);border-color:var(--green)}
+#sharing{width:min(820px,96vw);border-radius:10px;overscroll-behavior:contain}
+#shareBody{display:grid;grid-template-columns:1.25fr 1fr;gap:24px;align-items:center;padding:24px}
+#shareBody canvas{display:block;width:100%;max-height:68dvh;object-fit:contain;border-radius:6px}
+.shareControls{min-width:0}
+.shareControls h3{margin:0 0 8px}
+.shareControls p{font-size:13px;color:var(--sub);line-height:1.6}
+.shareControls button,.shareControls input{width:100%;height:44px;border-radius:4px}
+.shareControls input{margin:12px 0;background:var(--soft);font-size:14px}
+.shareControls .green{margin-top:12px}
+.shareControls input+.green{margin-top:0}
+.shareControls .shareStatus:not(:empty){color:var(--ink);font-weight:700;margin-top:6px}
+.shareControls .shareStatus[role=alert]{color:#c32a47}
+.shareImport{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.shareImport input{margin:3px 0 0}
+@media(max-width:900px){
+ .squadNav,.squadTools{gap:6px}
+ .squadTools{width:38%}
+ .squadTools button{font-size:13px}
+}
+@media(max-width:610px){
+ .squadTools{width:52%;min-width:0;gap:4px}
+ .squadTools button{font-size:12px;gap:4px}
+ .squadTools svg{width:15px;height:15px}
+ .squadNav .modes button{font-size:13px}
+ #shareBody{display:flex;flex-direction:column;gap:16px;padding:14px}
+ #shareBody canvas{width:min(100%,32dvh);max-height:40dvh}
+ .shareControls{width:100%}
+ .shareControls input{font-size:16px}
+}
+@media(max-width:380px){
+ .squadTools svg{display:none}
+}
+
+/* Player comparison */
+#comparison,#comparePicker{border-radius:10px;overscroll-behavior:contain;scrollbar-width:thin}
+#comparison{width:min(760px,96vw)}
+#compareBody{--ahead:#00794b;--tint:#dcf8eb;--gap:22px;padding:0 var(--gap) 24px;font-variant-numeric:tabular-nums}
+.night #compareBody{--ahead:#60efb0;--tint:#133f38}
+#compareBody h3{margin:20px 0 12px}
+.duelTop,.duelTraits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.duelTop{position:sticky;top:58px;z-index:2;background:var(--paper);padding:12px 0;border-bottom:1px solid var(--line)}
+.duelControls,.duelGrade,.duelName,.compareChoice{display:flex;align-items:center;gap:9px}
+.duelControls{grid-column:1/-1;justify-content:center;color:var(--sub);font-size:13px}
+.duelControls select{height:34px;color:var(--ink);font-weight:700}
+.duelPlayer{border-radius:6px;padding:10px 14px;background:var(--soft)}
+.duelName{width:100%;text-align:left;justify-content:start}
+.duelName .portrait{object-fit:contain;width:52px;height:52px}
+.duelName>span:first-of-type{min-width:0}
+.duelName b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}
+.duelName small{font-size:12px;color:var(--sub)}
+.duelChange,.compareFromDetail{font-size:13px;border:1px solid var(--line);background:var(--paper);padding:6px 10px;white-space:nowrap;border-radius:4px}
+.duelChange{margin-left:auto}
+.duelName:hover .duelChange,.compareFromDetail:hover,.addRival:hover{border-color:var(--green)}
+.compareFromDetail{background:#fff;color:#171a35;border-color:#d4d9e6}
+.duelGrade{justify-content:space-between;margin-top:6px}
+.duelGrade .gradeTrigger.compact{height:31px;width:62px}
+.addRival{width:100%;height:100%;min-height:84px;border:1px dashed var(--sub);border-radius:5px}
+.duelRow{display:grid;grid-template-columns:1fr 20% 1fr;align-items:center;gap:10px;text-align:center;min-height:50px;border-bottom:1px solid var(--line);font-size:14px}
+.duelRow>span{font-size:13px;font-weight:600;color:var(--sub)}
+.duelRow small{display:block;font-weight:400;line-height:1.4}
+.duelRow b{padding:5px 0;min-width:0;overflow-wrap:anywhere}
+.duelRow .higher{color:var(--ahead)}
+.duelOvr{font-size:24px;min-height:66px}
+.duelPrices{grid-template-columns:1fr 27% 1fr;min-height:60px}
+.duelPrices small{overflow-wrap:anywhere}
+.duelNote,.duelEmpty{color:var(--sub);font-size:12px;text-align:center;padding-top:8px}
+.duelEmpty{padding:48px 10px;font-size:14px}
+.duelTraits>div{display:flex;flex-wrap:wrap;align-content:start;gap:5px}
+.duelTraits span{padding:3px 7px;font-size:12px;border-radius:4px;border:1px solid transparent;background:var(--soft)}
+.duelTraits .uniqueTrait{border-color:var(--ahead)}
+.duelTraits .goldTrait{background:#fff0c6;color:#674204}
+.duelRow.attributeBar{min-height:41px;border-bottom:0}
+.attributeBar b{padding-inline:12px;position:relative;isolation:isolate;text-align:right}
+.attributeBar b:before{content:'';width:var(--extent);background:var(--soft);position:absolute;inset:0 0 0 auto;z-index:-1;border-radius:3px}
+.attributeBar b:last-child{text-align:left}
+.attributeBar b:last-child:before{left:0}
+.attributeBar b.higher:before{background:var(--tint)}
+#comparePicker{width:min(560px,94vw)}
+#compareFind{display:flex;padding:16px 16px 8px;gap:4px}
+#compareFind input{flex:1;font-size:16px;height:44px}
+#compareFind button{width:70px}
+#compareList{height:min(440px,55dvh);overflow:auto;overscroll-behavior:contain;padding:0 16px}
+#compareList p{font-size:13px;margin:6px 0}
+.compareChoice{padding:9px 4px;min-height:52px;width:100%;border-top:1px solid var(--line);font-size:14px;justify-content:start}
+.compareChoice:hover{background:var(--hover)}
+.compareChoice .season{width:26px;max-height:24px;object-fit:contain}
+.compareChoice b:first-of-type{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin-right:auto}
+.compareChoice small{white-space:nowrap;color:var(--sub);min-width:92px;text-align:right}
+.compareChoice .rating{width:32px;height:24px;flex:none}
+@media(max-width:900px){
+ .duelTop{top:48px}
+}
+@media(max-width:610px){
+ #compareBody{--gap:10px}
+ .duelTop{gap:7px;padding:8px 0}
+ .duelControls{font-size:11px;gap:5px}
+ .duelControls select{height:36px;font-size:14px;padding-left:5px}
+ .duelPlayer{position:relative;padding:8px}
+ .duelName{display:grid;grid-template-columns:1fr;gap:4px}
+ .duelName .portrait{display:none}
+ .duelName b{font-size:14px}
+ .duelName small{font-size:11px}
+ .duelChange{position:absolute;top:7px;right:7px;padding:1px 5px;font-size:11px}
+ .duelGrade{gap:3px;font-size:12px}
+ .duelGrade .gradeTrigger.compact{height:36px;width:48px}
+ .compareFromDetail{min-height:36px;font-size:12px}
+ .duelRow{gap:4px;font-size:13px;grid-template-columns:1fr 26% 1fr}
+ .duelOvr{font-size:20px;min-height:52px}
+ .duelRow>span{font-size:12px}
+ .duelPrices{border:0;grid-template-columns:1fr 1fr;font-size:12px}
+ .duelPrices>span{grid-column:1/-1;grid-row:2;display:flex;justify-content:center;gap:6px;align-items:center}
+ .duelPrices small{font-size:12px}
+ .duelNote{font-size:11px}
+ .duelTraits span{font-size:11px}
+ #compareBody h3{font-size:14px;flex-wrap:wrap}
+ #compareBody h3 small{font-size:11px}
+ .compareChoice{font-size:12px;gap:5px}
+ .compareChoice .season{width:20px}
+ .compareChoice small{min-width:0;max-width:26%;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-height:500px){
+ .duelTop{position:static}
+}

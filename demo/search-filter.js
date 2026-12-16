@@ -1,5 +1,7 @@
 'use strict';
 const PlayerFilter = (() => {
+  const {registeredOvr}=typeof module!=='undefined'?require('./team-colors'):TeamColors;
+  const {price}=typeof module!=='undefined'?require('./market'):Market;
   const normalize = value => String(value ?? '').toLowerCase().replace(/[\s.·-]/g,'');
   function matchesName(card,term) {
     const name=card.searchName ?? normalize(card.name),season=card.searchSeason ?? normalize(card.season);
@@ -41,7 +43,13 @@ const PlayerFilter = (() => {
     const [lo,hi]=f.limits[key];
     if (lo===ranges[key][1] && hi===ranges[key][2]) return true;
     if (value==null || !Number.isFinite(value)) return false;
-    return value>=lo && (value<=hi || (key==='price' && hi===ranges.price[2]));
+    return value>=lo && value<=hi;
+  }
+  function withinPrice(card,grade,[lo,hi]) {
+    const open=hi===ranges.price[2];
+    if (lo===0 && open) return true;
+    const bp=price(card,grade);
+    return bp!=null && bp>=BigInt(lo)*1000n && (open || bp<=BigInt(hi)*1000n);
   }
   const skill=(p,g)=>Math.min(6,(p?.skillmoves??0)+1+Number(g>=5)+Number(g>=8)+Number(g>=13));
   function hasFilters(f) {
@@ -61,11 +69,11 @@ const PlayerFilter = (() => {
     if (f.body && p?.n4BodyType!==f.body || f.special && !p?.n1BodyOnly) return false;
     if (f.rep && p?.internationalrep!==f.rep || f.stars && skill(p,env.grade)!==f.stars) return false;
     if (f.traits.some(Boolean) && !f.traits.some(name=>(c.traits || c.gold).includes(name))) return false;
-    if (!within(f,'salary',c.salary) || !within(f,'price',Number(c.prices[env.grade]||0)/1000) ||
+    if (!within(f,'salary',c.salary) || !withinPrice(c,env.grade,f.limits.price) ||
         !within(f,'height',p?.height) || !within(f,'weight',p?.weight) ||
         !within(f,'birth',Number(p?.birthdate?.slice(0,4))) || !within(f,'score',env.scores[c.spid])) return false;
     if (!matchesClub(c,f,env.leagueByName)) return false;
-    if (!within(f,'ovr',c.ovr[c.pos]+env.bonus)) return false;
+    if (!within(f,'ovr',registeredOvr(c)+env.bonus)) return false;
     return f.abilities.every(a=>!a.name || c.stats[a.name]+env.bonus>=a.min);
   }
   function groupCards(cards,fold) {
@@ -89,10 +97,10 @@ const PlayerFilter = (() => {
     const rows=[];
     for (const card of cards) {
       const grade=gradeOf(card);
-      const ovr=card.ovr[card.pos]+bonuses[grade];
+      const ovr=registeredOvr(card)+bonuses[grade];
       const last=rows.length===limit?rows[limit-1]:null;
       if (last && order!=='expensive' && ovr<last.ovr) continue;
-      const row={card,ovr,price:BigInt(card.prices[grade] || 0)};
+      const row={card,ovr,price:price(card,grade) ?? -1n};
       if (!last) {
         rows.push(row);
         if (rows.length===limit) rows.sort(compare);

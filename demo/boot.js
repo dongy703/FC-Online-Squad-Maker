@@ -14,7 +14,15 @@
   if (local && !new URLSearchParams(location.search).has('sample')) {
     try {
       await load('media.local.js');
-      await load('players.local.js');
+      if (window.rosterFiles?.length && typeof DecompressionStream==='function') {
+        try {
+          await load('catalog.local.js');
+          window.squadData=await loadCatalog(window.rosterFiles);
+        } catch {
+          // The original file remains usable when a cache is missing or being updated.
+        }
+      }
+      if (!window.squadData?.cards?.length) await load('players.local.js');
       if (!window.squadData?.cards?.length) throw new Error('Empty local dataset');
       const css=document.createElement('link');
       css.rel='stylesheet';

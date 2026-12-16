@@ -36,6 +36,21 @@ test('1조 BP 이상 카드도 강화 단계별 가격 범위에 반영한다',(
   assert.equal(filter.priceLimit([card]),2_000_000_000);
 });
 
+test('가격 범위를 지정하면 시세 미등록 카드를 제외하고 천 BP 경계를 정밀하게 비교한다',()=>{
+  const {card,f,pass}=fixture();
+  card.prices[1]='0';
+  assert.ok(pass());
+  f.limits.price=[0,100];
+  assert.ok(!pass());
+  card.prices[1]='99999';
+  assert.ok(pass());
+  f.limits.price=[0,9007199254741];
+  card.prices[1]='9007199254741001';
+  assert.ok(!pass());
+  card.prices[1]='9007199254741000';
+  assert.ok(pass());
+});
+
 test('클럽 경력과 소속 기간을 함께 적용한다',()=>{
   const {f,pass}=fixture();
   Object.assign(f,{league:1,club:'서울',year:2023});
@@ -95,6 +110,23 @@ test('이름, 클래스, 주발, 약발, 국적, 체형, 팀컬러, 평점과 �
   f.limits.score[0]=8;
   f.foot=1;
   assert.ok(!pass());
+});
+
+test('LF와 RF의 등록 OVR이 없으면 CF 기준으로 강화 필터와 정렬을 적용한다',()=>{
+  const {card,env,f,pass}=fixture();
+  const low={...card,pos:'RF',ovr:{CF:109}},high={...card,pos:'LF',ovr:{CF:111}};
+  Object.assign(env,{grade:8,bonus:15});
+  f.limits.ovr=[125,125];
+  for (const pos of ['LF','RF']) {
+    card.pos=pos;
+    assert.ok(pass());
+    assert.ok(!filter.matches(low,f,env));
+    assert.ok(!filter.matches(high,f,env));
+  }
+  for (const order of ['ovr','expensive']) {
+    const sorted=filter.sortCards([low,card,high],()=>8,{8:15},order,2);
+    assert.deepEqual(sorted,[high,card]);
+  }
 });
 
 test('동일 선수 접기는 이름이 같은 다른 선수를 구분하고 정렬을 유지한다',()=>{
